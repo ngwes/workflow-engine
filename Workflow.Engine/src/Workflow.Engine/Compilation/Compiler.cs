@@ -1,0 +1,56 @@
+﻿using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Emit;
+using Microsoft.CodeAnalysis.Text;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using TinyFp;
+using TinyFp.Extensions;
+using Workflow.Engine.Models;
+using static Workflow.Engine.Constants.Compilation;
+using static Workflow.Engine.Constants.Errors;
+using static Workflow.Engine.Extensions.FunctionalExtensions;
+
+namespace Workflow.Engine.Compilation;
+
+public interface ICompiler
+{
+    Either<Error, Assembly> Compile(string[] source);
+}
+
+public class Compiler : ICompiler
+{
+    public Either<Error, Assembly> Compile(string[] source)
+    => Using(new MemoryStream(),
+            peStream => GenerateCode(source)
+                            .Emit(peStream)
+                            .ToOption(_ => _.Success)
+                            .Match(HandleCompilingError,
+                                    () => peStream.Tee(_ => _.Seek(0, SeekOrigin.Begin))
+                                          .Map(_ => _.ToArray())
+                                          .Map(_ => Assembly.Load(_))
+                                          .Map(_ => Prelude.Right<Error, Assembly>(_))));
+
+    private static Either<Error, Assembly> HandleCompilingError(EmitResult emitResult)
+        => ErrorCompileRules.WithMessage(emitResult
+                                         .Diagnostics
+                                         .FirstOrDefault(diagnostic => diagnostic.IsWarningAsError ||
+                                                                       diagnostic.Severity == DiagnosticSeverity.Error)
+                                         .ToOption()
+                                         .Map(_ => _.GetMessage())
+                                         .OrElse(NoErrorFound));
+
+    private static CSharpCompilation GenerateCode(string[] source)
+        => source
+        .Select(_ => SourceText.From(_))
+        .Select(_ => SyntaxFactory.ParseSyntaxTree(_, DefaultOptions))
+        .Map(syntaxTrees => CSharpCompilation
+                             .Create(null,
+                                     syntaxTrees,
+                                     References,
+                                     new CSharpCompilationOptions(
+                                         OutputKind.DynamicallyLinkedLibrary,
+                                         optimizationLevel: OptimizationLevel.Release,
+                                         assemblyIdentityComparer: DesktopAssemblyIdentityComparer.Default)));
+}
