@@ -2,13 +2,13 @@
 using System.IO;
 using System.IO.Abstractions.TestingHelpers;
 using System.Threading.Tasks;
-using Workflow.Engine.Infrastructure.PlotProviders;
+using Workflow.Engine.Infrastructure.SourceCodeProviders;
 
-namespace Workflow.Engine.Infrastructure.Unit.Tests.PlotProviders;
+namespace Workflow.Engine.Infrastructure.Unit.Tests.SourceCodeProviders;
 
-internal class PlotFileProviderTests
+internal class FileSourceCodeProviderTests
 {
-    private PlotFileProvider _sut;
+    private FileSourceCodeProvider _sut;
     private MockFileSystem _fileSystem;
 
     [SetUp]
@@ -24,8 +24,8 @@ internal class PlotFileProviderTests
         var plotFileContent =
             """
             [
-                "firstChapter",
-                "secondChapter"
+                "firstSourceCode",
+                "secondSourceCode"
             ]
             """;
         var file = new MockFileData(plotFileContent);
@@ -34,7 +34,7 @@ internal class PlotFileProviderTests
         var result = await _sut.Get("root", "first", "second.json");
 
         result.IsRight.ShouldBe(true);
-        result.Unwrap().Chapters.ShouldBeEquivalentTo(new string[] { "firstChapter", "secondChapter" });
+        result.Unwrap().Chapters.ShouldBeEquivalentTo(new string[] { "firstSourceCode", "secondSourceCode" });
     }
 
     [Test]
@@ -43,8 +43,8 @@ internal class PlotFileProviderTests
         var plotFileContent =
             """
             [
-                "firstChapter",
-                "secondChapter"
+                "firstSourceCode",
+                "secondSourceCode"
             ]
             """;
         var file = new MockFileData(plotFileContent);
