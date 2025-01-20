@@ -2,7 +2,7 @@
 using System.IO;
 using System.IO.Abstractions.TestingHelpers;
 using System.Threading.Tasks;
-using WorkFlow.Engine.Infrastructure.PlotProviders;
+using Workflow.Engine.Infrastructure.PlotProviders;
 
 namespace Workflow.Engine.Infrastructure.Unit.Tests.PlotProviders;
 

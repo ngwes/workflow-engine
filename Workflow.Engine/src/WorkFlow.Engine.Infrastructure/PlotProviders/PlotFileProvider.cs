@@ -7,7 +7,7 @@ using Workflow.Engine.Models;
 using Workflow.Engine.PlotProviders;
 using static Workflow.Engine.Constants.Errors;
 
-namespace WorkFlow.Engine.Infrastructure.PlotProviders;
+namespace Workflow.Engine.Infrastructure.PlotProviders;
 
 public class PlotFileProvider(IFileSystem fileSystem) : IPlotProvider
 {
