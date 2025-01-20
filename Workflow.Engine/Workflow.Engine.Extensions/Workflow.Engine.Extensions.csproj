@@ -1,0 +1,12 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\src\WorkFlow.Engine.Infrastructure\Workflow.Engine.Infrastructure.csproj" />
+    <ProjectReference Include="..\src\Workflow.Engine\Workflow.Engine.csproj" />
+  </ItemGroup>
+
+</Project>
