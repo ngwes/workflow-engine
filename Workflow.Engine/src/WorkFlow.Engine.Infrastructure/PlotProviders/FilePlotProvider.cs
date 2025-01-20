@@ -11,8 +11,8 @@ namespace Workflow.Engine.Infrastructure.PlotProviders;
 
 public class FilePlotProvider(IFileSystem fileSystem) : IPlotProvider
 {
-    public Task<Either<Error, Plot>> Get(params string[] segments)
-        => fileSystem.Path.Combine(segments)
+    public Task<Either<Error, Plot>> Get(string plotPath)
+        => plotPath
         .ToEither(_ => _, _ => !fileSystem.Path.Exists(_), NotFoundPlotFileError)
         .MapAsync(_ => fileSystem.File.ReadAllTextAsync(_))
         .MapAsync(_ => JsonSerializer.Deserialize<string[]>(_).AsTask())

@@ -21,36 +21,36 @@ internal class FileSourceCodeProviderTests
     [Test]
     public async Task Get_ReturnsTheRightChapters_WhenThereAreNoErrors()
     {
-        var plotFileContent =
+        var sourceCodeFileContent =
             """
-            [
-                "firstSourceCode",
-                "secondSourceCode"
-            ]
+                istruction1;
+                istruction2;
             """;
-        var file = new MockFileData(plotFileContent);
+        var file = new MockFileData(sourceCodeFileContent);
         _fileSystem.AddDirectory(Path.Combine("root", "first"));
         _fileSystem.AddFile(Path.Combine("root", "first", "second.json"), file);
-        var result = await _sut.Get("root", "first", "second.json");
+        var result = await _sut.Get("root\\first\\second.json");
 
         result.IsRight.ShouldBe(true);
-        result.Unwrap().Chapters.ShouldBeEquivalentTo(new string[] { "firstSourceCode", "secondSourceCode" });
+        result.Unwrap().ShouldBeEquivalentTo(new string[] {
+            """
+                istruction1;
+                istruction2;
+            """ });
     }
 
     [Test]
     public async Task Get_ReturnsAnError_WhenTheFileDoesNotExist()
     {
-        var plotFileContent =
+        var sourceCodeFileContent =
             """
-            [
-                "firstSourceCode",
-                "secondSourceCode"
-            ]
+                istruction1;
+                istruction2;
             """;
-        var file = new MockFileData(plotFileContent);
+        var file = new MockFileData(sourceCodeFileContent);
         _fileSystem.AddDirectory(Path.Combine("root", "first"));
         _fileSystem.AddFile(Path.Combine("root", "first", "third.json"), file);
-        var result = await _sut.Get("root", "first", "second.json");
+        var result = await _sut.Get("root\\first\\second.json");
 
         result.IsLeft.ShouldBe(true);
     }

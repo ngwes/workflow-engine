@@ -42,13 +42,6 @@ internal class CompilerTests
 
         pipelineResult.IsRight.ShouldBeTrue();
 
-        pipelineResult.Unwrap().ShouldBeEquivalentTo(new ExecutionContext
-        {
-            ExecutionMemory = new()
-            {
-                ["First"] = "FirstValue",
-                ["Second"] = "SecondValue",
-            }
-        });
+        pipelineResult.Unwrap().ShouldBeEquivalentTo(new ExecutionContext().AddMemory("First", "FirstValue").AddMemory("Second", "SecondValue"));
     }
 }

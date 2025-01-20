@@ -1,7 +1,12 @@
 ﻿using System.Collections.Generic;
+using TinyFp.Extensions;
 namespace Workflow.Engine.Models;
 
 public class ExecutionContext
 {
-    public Dictionary<string, string> ExecutionMemory { get; set; } = new Dictionary<string, string>();
+    public IReadOnlyDictionary<string, string> ExecutionMemory => _executionMemory;
+    private Dictionary<string, string> _executionMemory { get; set; } = [];
+
+    public ExecutionContext AddMemory(string key, string value)
+        => this.Tee(__ => _executionMemory.Add(key, value));
 }

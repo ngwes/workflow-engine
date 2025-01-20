@@ -8,9 +8,9 @@ using System.Reflection;
 using TinyFp;
 using TinyFp.Extensions;
 using Workflow.Engine.Models;
+using static TinyFp.Extensions.Functional;
 using static Workflow.Engine.Constants.Compilation;
 using static Workflow.Engine.Constants.Errors;
-using static Workflow.Engine.Extensions.FunctionalExtensions;
 
 namespace Workflow.Engine.Compilation;
 

@@ -7,6 +7,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using TinyFp;
+using Workflow.Engine.Chapters;
 using Workflow.Engine.Models;
 
 namespace Workflow.Engine.Constants;
@@ -43,6 +44,7 @@ public static class Compilation
             MetadataReference.CreateFromFile(typeof(System.Text.Json.JsonSerializer).Assembly.Location),
             MetadataReference.CreateFromFile(typeof(Unit).Assembly.Location),
             MetadataReference.CreateFromFile(typeof(Pipeline<ExecutionContext>).Assembly.Location),
+            MetadataReference.CreateFromFile(typeof(IChapter).Assembly.Location),
             MetadataReference.CreateFromFile(typeof(System.Linq.Expressions.BlockExpression).Assembly.Location),
             MetadataReference.CreateFromFile(typeof(Console).Assembly.Location),
             MetadataReference.CreateFromFile(typeof(System.ComponentModel.TypeConverter).Assembly.Location),

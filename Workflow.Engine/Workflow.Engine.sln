@@ -20,6 +20,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution items", "Solution 
 		.gitignore = .gitignore
 	EndProjectSection
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Workflow.Engine.Integration.Tests", "test\Workflow.Engine.Integration.Tests\Workflow.Engine.Integration.Tests.csproj", "{CC539513-3B63-4EFE-B527-CEEA3017A3C6}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -42,6 +44,10 @@ Global
 		{40DED72A-E34A-471E-B634-52AE801A27EF}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{40DED72A-E34A-471E-B634-52AE801A27EF}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{40DED72A-E34A-471E-B634-52AE801A27EF}.Release|Any CPU.Build.0 = Release|Any CPU
+		{CC539513-3B63-4EFE-B527-CEEA3017A3C6}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{CC539513-3B63-4EFE-B527-CEEA3017A3C6}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{CC539513-3B63-4EFE-B527-CEEA3017A3C6}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{CC539513-3B63-4EFE-B527-CEEA3017A3C6}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -51,5 +57,6 @@ Global
 		{83CDDB0D-1089-45B7-9509-EC79A879F0EA} = {538B949A-1E9B-46C9-9761-55ED6A8FD1F6}
 		{CEBFB95D-0B58-4538-8CC5-DD27A25356C6} = {1E719EC8-2A1E-4D30-B430-C9C3864322E9}
 		{40DED72A-E34A-471E-B634-52AE801A27EF} = {538B949A-1E9B-46C9-9761-55ED6A8FD1F6}
+		{CC539513-3B63-4EFE-B527-CEEA3017A3C6} = {538B949A-1E9B-46C9-9761-55ED6A8FD1F6}
 	EndGlobalSection
 EndGlobal

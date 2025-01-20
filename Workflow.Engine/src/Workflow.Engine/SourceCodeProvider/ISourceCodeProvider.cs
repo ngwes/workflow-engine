@@ -6,5 +6,5 @@ namespace Workflow.Engine.SourceCodeProvider;
 
 public interface ISourceCodeProvider
 {
-    Task<Either<Error, Plot>> Get(params string[] segments);
+    Task<Either<Error, string[]>> Get(params string[] sourceCodesPaths);
 }

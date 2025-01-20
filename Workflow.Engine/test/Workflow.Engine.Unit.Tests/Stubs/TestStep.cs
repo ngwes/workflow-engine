@@ -10,6 +10,6 @@ public class TestStep : IAsyncStep<Error, ExecutionContext>
 {
     public Task<Either<Error, ExecutionContext>> Forward(ExecutionContext context)
     {
-        return Either<Error, ExecutionContext>.Right(context.Tee(_ => _.ExecutionMemory.Add("First", "FirstValue"))).AsTask();
+        return Either<Error, ExecutionContext>.Right(context.Tee(_ => _.AddMemory("First", "FirstValue"))).AsTask();
     }
 }

@@ -1,5 +1,5 @@
 ﻿using System.IO.Abstractions;
-using System.Text.Json;
+using System.Linq;
 using System.Threading.Tasks;
 using TinyFp;
 using TinyFp.Extensions;
@@ -11,10 +11,14 @@ namespace Workflow.Engine.Infrastructure.SourceCodeProviders;
 
 public class FileSourceCodeProvider(IFileSystem fileSystem) : ISourceCodeProvider
 {
-    public Task<Either<Error, Plot>> Get(params string[] segments)
-        => fileSystem.Path.Combine(segments)
+    public Task<Either<Error, string[]>> Get(params string[] sourceCodesPaths)
+        => sourceCodesPaths
+        .Select(Get)
+        .Map(Task.WhenAll)
+        .MapAsync(_ => _.Traverse().AsTask());
+
+    private Task<Either<Error, string>> Get(string sourceCodePath)
+        => sourceCodePath
         .ToEither(_ => _, _ => !fileSystem.Path.Exists(_), NotFoundSourceCodeFileError)
-        .MapAsync(_ => fileSystem.File.ReadAllTextAsync(_))
-        .MapAsync(_ => JsonSerializer.Deserialize<string[]>(_).AsTask())
-        .MapAsync(_ => Plot.WithChapters(_).AsTask());
+        .MapAsync(_ => fileSystem.File.ReadAllTextAsync(_));
 }
