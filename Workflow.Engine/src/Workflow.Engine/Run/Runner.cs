@@ -7,87 +7,86 @@ using TinyFp;
 using TinyFp.Extensions;
 using Workflow.Engine.Chapters;
 using Workflow.Engine.Compilation;
+using Workflow.Engine.Extensions;
 using Workflow.Engine.Models;
 using Workflow.Engine.PlotProviders;
 using Workflow.Engine.SourceCodeProvider;
-using RunnerSteps = TinyFp.Union<System.Func<Workflow.Engine.Run.RunnerContex, System.Threading.Tasks.Task<TinyFp.Either<Workflow.Engine.Models.Error, Workflow.Engine.Run.RunnerContex>>>, PipelineFp.Steps.IConditionalAsyncStep<Workflow.Engine.Models.Error, Workflow.Engine.Run.RunnerContex>, PipelineFp.Steps.IAsyncStep<Workflow.Engine.Models.Error, Workflow.Engine.Run.RunnerContex>>;
 
 namespace Workflow.Engine.Run;
 
-public interface IRunner
+public interface IRunner<T> where T : new()
 {
-    public Task<Either<Error, ExecutionContext>> Act(
+    public Task<Either<Error, T>> Act(
       string plotPath,
-      IChapter[] builtInChapters,
+      IChapter<T>[] builtInChapters,
+      Type[] externalTypes,
       params string[] sourceCodePaths);
 
-    public Task<Either<Error, ExecutionContext>> Act(
+    public Task<Either<Error, T>> Act(
         string plotPath,
+        Type[] externalTypes,
         params string[] sourceCodePaths);
 }
 
-public class Runner(
+public class Runner<T>(
     IPlotProvider plotProvider,
     ISourceCodeProvider sourceCodeProvider,
     ICompiler compiler
-    ) : IRunner
+    ) : IRunner<T> where T : new()
 {
-    public async Task<Either<Error, ExecutionContext>> Act(
+    public async Task<Either<Error, T>> Act(
         string plotPath,
-        IChapter[] builtInChapters,
+        Type[] externalTypes,
         params string[] sourceCodePaths)
-        => await InternalAct(plotPath, builtInChapters, sourceCodePaths);
+        => await Act(plotPath, [], externalTypes, sourceCodePaths);
 
-    public async Task<Either<Error, ExecutionContext>> Act(
+    public async Task<Either<Error, T>> Act(
         string plotPath,
+        IChapter<T>[] builtInChapters,
+        Type[] externalTypes,
         params string[] sourceCodePaths)
-        => await InternalAct(plotPath, [], sourceCodePaths);
-
-    private async Task<Either<Error, ExecutionContext>> InternalAct(
-        string plotPath,
-        IChapter[] builtInChapters,
-        string[] sourceCodePaths)
-        => await Pipeline<RunnerContex>
-        .Given(new RunnerContex()
+        => await Pipeline<RunnerContex<T>>
+        .Given(new RunnerContex<T>()
         {
             BuiltInChapters = builtInChapters,
             PlotPath = plotPath,
-            SourceCodePaths = sourceCodePaths
+            SourceCodePaths = sourceCodePaths,
+            ExternalTypes = externalTypes
         })
-        .Flow(new List<RunnerSteps>
+        .Flow(new List<Union<Func<RunnerContex<T>, Task<Either<Error, RunnerContex<T>>>>, PipelineFp.Steps.IConditionalAsyncStep<Error, RunnerContex<T>>, PipelineFp.Steps.IAsyncStep<Error, RunnerContex<T>>>>
         {
             SourceCodeRetrieving,
             PlotRetrieving,
             Compilation,
             ChaptersRetrieving
         }, [], [])
-        .BindAsync(_ => Pipeline<ExecutionContext>
-                       .Given(new ExecutionContext())
-                       .Flow(_.Steps));
+        .BindAsync(_ => Pipeline<T>
+                       .Given(new T())
+                       .Flow(_.CompiledChapters));
 
-    private Func<RunnerContex, Task<Either<Error, RunnerContex>>> SourceCodeRetrieving
+    private Func<RunnerContex<T>, Task<Either<Error, RunnerContex<T>>>> SourceCodeRetrieving
         => context => sourceCodeProvider.Get(context.SourceCodePaths)
                                         .MapAsync(_ => context.Tee(__ => __.SourceCodes = _));
 
-    private Func<RunnerContex, Task<Either<Error, RunnerContex>>> PlotRetrieving
+    private Func<RunnerContex<T>, Task<Either<Error, RunnerContex<T>>>> PlotRetrieving
         => context => plotProvider.Get(context.PlotPath)
                                   .MapAsync(_ => context.Tee(__ => __.Plot = _));
 
-    private Func<RunnerContex, Task<Either<Error, RunnerContex>>> Compilation
-        => context => compiler.Compile(context.SourceCodes)
+    private Func<RunnerContex<T>, Task<Either<Error, RunnerContex<T>>>> Compilation
+        => context => compiler.Compile(context.SourceCodes, context.ExternalTypes.ToMetadataReferences())
                               .Map(_ => context.Tee(__ => __.Assembly = _))
                               .AsTask();
 
-    private static Func<RunnerContex, Task<Either<Error, RunnerContex>>> ChaptersRetrieving
+    private static Func<RunnerContex<T>, Task<Either<Error, RunnerContex<T>>>> ChaptersRetrieving
         => context => context.Assembly
                              .ExportedTypes
-                             .Where(x => typeof(IChapter).IsAssignableFrom(x) && !x.IsInterface && !x.IsAbstract)
+                             .Where(x => typeof(IChapter<T>).IsAssignableFrom(x) && !x.IsInterface && !x.IsAbstract)
                              .Select(Activator.CreateInstance)
-                             .Cast<IChapter>()
+                             .Cast<IChapter<T>>()
                              .Union(context.BuiltInChapters)
                              .OrderBy(x => Array.IndexOf(context.Plot.Chapters, x.GetType().Name))
                              .ToArray()
-                             .Map(_ => context.Tee(__ => __.Steps = _))
-                             .Map(_ => Either<Error, RunnerContex>.Right(_))
+                             .Map(_ => context.Tee(__ => __.CompiledChapters = _))
+                             .Map(_ => Either<Error, RunnerContex<T>>.Right(_))
                              .AsTask();
 }

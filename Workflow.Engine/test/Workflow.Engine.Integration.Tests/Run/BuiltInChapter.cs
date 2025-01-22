@@ -7,7 +7,7 @@ using Workflow.Engine.Models;
 
 namespace Workflow.Engine.Integration.Tests.Run;
 
-public class BuiltInChapter : IChapter
+public class BuiltInChapter : IChapter<ExecutionContext>
 {
     public Task<Either<Error, ExecutionContext>> Forward(ExecutionContext context)
     {

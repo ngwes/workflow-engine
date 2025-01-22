@@ -12,7 +12,7 @@ namespace Workflow.Engine.Integration.Tests.Run;
 
 internal class RunnerTests
 {
-    private Runner _sut;
+    private Runner<ExecutionContext> _sut;
     private FilePlotProvider _plotProvider;
     private FileSourceCodeProvider _sourceCodeProvider;
     private Compiler _compiler;
@@ -38,10 +38,11 @@ internal class RunnerTests
            using TinyFp.Extensions;
            using Workflow.Engine.Chapters;
            using Workflow.Engine.Models;
+           using Workflow.Engine.Integration.Tests.Run;
 
            namespace Workflow.Engine.Infrastructure.Unit.Tests.Stubs;
 
-           public class CompiledChapter : IChapter
+           public class CompiledChapter : IChapter<ExecutionContext>
            {
                public Task<Either<Error, ExecutionContext>> Forward(ExecutionContext context)
                {
@@ -66,7 +67,7 @@ internal class RunnerTests
         _fileSystem.AddDirectory(Path.Combine("root", "plot"));
         _fileSystem.AddFile(Path.Combine("root", "plot", "plot.json"), plotFile);
 
-        var result = await _sut.Act(Path.Combine("root", "plot", "plot.json"), Path.Combine("root", "chapters", "compiledChapter.cs"));
+        var result = await _sut.Act(Path.Combine("root", "plot", "plot.json"), [typeof(ExecutionContext)], Path.Combine("root", "chapters", "compiledChapter.cs"));
 
         result.IsRight.ShouldBeTrue();
 
@@ -90,10 +91,11 @@ internal class RunnerTests
            using TinyFp.Extensions;
            using Workflow.Engine.Chapters;
            using Workflow.Engine.Models;
+           using Workflow.Engine.Integration.Tests.Run;
 
            namespace Workflow.Engine.Infrastructure.Unit.Tests.Stubs;
 
-           public class CompiledChapter : IChapter
+           public class CompiledChapter : IChapter<ExecutionContext>
            {
                public Task<Either<Error, ExecutionContext>> Forward(ExecutionContext context)
                {
@@ -118,7 +120,7 @@ internal class RunnerTests
         _fileSystem.AddDirectory(Path.Combine("root", "plot"));
         _fileSystem.AddFile(Path.Combine("root", "plot", "plot.json"), plotFile);
 
-        var result = await _sut.Act(Path.Combine("root", "plot", "plot.json"), [new BuiltInChapter()], Path.Combine("root", "chapters", "compiledChapter.cs"));
+        var result = await _sut.Act(Path.Combine("root", "plot", "plot.json"), [new BuiltInChapter()], [typeof(ExecutionContext)], Path.Combine("root", "chapters", "compiledChapter.cs"));
 
         result.IsRight.ShouldBeTrue();
 

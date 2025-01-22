@@ -10,27 +10,27 @@ namespace Workflow.Engine.Extensions.Initialization;
 
 public static class InitiliazationExtensions
 {
-    public static IServiceCollection AddWorkflowEngine(
-        this IServiceCollection services)
+    public static IServiceCollection AddWorkflowEngine<T>(
+        this IServiceCollection services) where T : new()
         => services
         .AddSingleton<ICompiler, Compiler>()
-        .AddSingleton<IRunner, Runner>();
+        .AddSingleton<IRunner<T>, Runner<T>>();
 
-    public static IServiceCollection AddFileScopedWorkflowEngine(
-        this IServiceCollection services)
+    public static IServiceCollection AddFileScopedWorkflowEngine<T>(
+        this IServiceCollection services) where T : new()
         => services
         .AddSingleton<ICompiler, Compiler>()
-        .AddSingleton<IRunner, Runner>()
+        .AddSingleton<IRunner<T>, Runner<T>>()
         .AddFilePlotProvider()
         .AddFileSourceCodeProvider();
 
-    public static IServiceCollection AddCustomScopedWorkflowEngine(
+    public static IServiceCollection AddCustomScopedWorkflowEngine<T>(
         this IServiceCollection services,
         IPlotProvider plotProvider,
-        ISourceCodeProvider sourceCodeProvider)
+        ISourceCodeProvider sourceCodeProvider) where T : new()
         => services
         .AddSingleton<ICompiler, Compiler>()
-        .AddSingleton<IRunner, Runner>()
+        .AddSingleton<IRunner<T>, Runner<T>>()
         .AddCustomPlotProvider(plotProvider)
         .AddCustomSourceCodeProvider(sourceCodeProvider);
 

@@ -16,14 +16,14 @@ namespace Workflow.Engine.Compilation;
 
 public interface ICompiler
 {
-    Either<Error, Assembly> Compile(string[] source);
+    Either<Error, Assembly> Compile(string[] source, MetadataReference[] externalMetadataReference);
 }
 
 public class Compiler : ICompiler
 {
-    public Either<Error, Assembly> Compile(string[] source)
+    public Either<Error, Assembly> Compile(string[] source, MetadataReference[] externalMetadataReference)
     => Using(new MemoryStream(),
-            peStream => GenerateCode(source)
+            peStream => GenerateCode(source, externalMetadataReference)
                             .Emit(peStream)
                             .ToOption(_ => _.Success)
                             .Match(HandleCompilingError,
@@ -41,14 +41,14 @@ public class Compiler : ICompiler
                                          .Map(_ => _.GetMessage())
                                          .OrElse(NoErrorFound));
 
-    private static CSharpCompilation GenerateCode(string[] source)
+    private static CSharpCompilation GenerateCode(string[] source, MetadataReference[] externalMetadataReference)
         => source
         .Select(_ => SourceText.From(_))
         .Select(_ => SyntaxFactory.ParseSyntaxTree(_, DefaultOptions))
         .Map(syntaxTrees => CSharpCompilation
                              .Create(null,
                                      syntaxTrees,
-                                     References,
+                                     [.. References, .. externalMetadataReference],
                                      new CSharpCompilationOptions(
                                          OutputKind.DynamicallyLinkedLibrary,
                                          optimizationLevel: OptimizationLevel.Release,

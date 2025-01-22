@@ -4,6 +4,7 @@ public class Error
 {
     public string Code { get; private set; }
     public string Message { get; private set; }
+    public object Context { get; set; }
 
     private Error()
     {
@@ -14,13 +15,14 @@ public class Error
         => new()
         {
             Code = code,
-            Message = string.Empty
+            Message = string.Empty,
         };
 
     public Error WithMessage(string message)
         => new()
         {
             Code = Code,
-            Message = message
+            Message = message,
+            Context = Context
         };
 }
