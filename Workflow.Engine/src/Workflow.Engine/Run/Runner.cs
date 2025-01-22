@@ -17,13 +17,13 @@ namespace Workflow.Engine.Run;
 
 public interface IRunner<T> where T : new()
 {
-    public Task<Either<Error, T>> Act(
+    public Task<Either<Error, T>> Run(
       string plotPath,
       IChapter<T>[] builtInChapters,
       Type[] externalTypes,
       params string[] sourceCodePaths);
 
-    public Task<Either<Error, T>> Act(
+    public Task<Either<Error, T>> Run(
         string plotPath,
         Type[] externalTypes,
         params string[] sourceCodePaths);
@@ -35,13 +35,13 @@ public class Runner<T>(
     ICompiler compiler
     ) : IRunner<T> where T : new()
 {
-    public async Task<Either<Error, T>> Act(
+    public async Task<Either<Error, T>> Run(
         string plotPath,
         Type[] externalTypes,
         params string[] sourceCodePaths)
-        => await Act(plotPath, [], externalTypes, sourceCodePaths);
+        => await Run(plotPath, [], externalTypes, sourceCodePaths);
 
-    public async Task<Either<Error, T>> Act(
+    public async Task<Either<Error, T>> Run(
         string plotPath,
         IChapter<T>[] builtInChapters,
         Type[] externalTypes,

@@ -68,7 +68,7 @@ internal class RunnerTests
         _fileSystem.AddDirectory(Path.Combine("root", "plot"));
         _fileSystem.AddFile(Path.Combine("root", "plot", "plot.json"), plotFile);
 
-        var result = await _sut.Act(Path.Combine("root", "plot", "plot.json"), [typeof(ExecutionContext)], Path.Combine("root", "chapters", "compiledChapter.cs"));
+        var result = await _sut.Run(Path.Combine("root", "plot", "plot.json"), [typeof(ExecutionContext)], Path.Combine("root", "chapters", "compiledChapter.cs"));
 
         result.IsRight.ShouldBeTrue();
 
@@ -121,7 +121,7 @@ internal class RunnerTests
         _fileSystem.AddDirectory(Path.Combine("root", "plot"));
         _fileSystem.AddFile(Path.Combine("root", "plot", "plot.json"), plotFile);
 
-        var result = await _sut.Act(Path.Combine("root", "plot", "plot.json"), [new BuiltInChapter()], [typeof(ExecutionContext)], Path.Combine("root", "chapters", "compiledChapter.cs"));
+        var result = await _sut.Run(Path.Combine("root", "plot", "plot.json"), [new BuiltInChapter()], [typeof(ExecutionContext)], Path.Combine("root", "chapters", "compiledChapter.cs"));
 
         result.IsRight.ShouldBeTrue();
 
@@ -179,7 +179,7 @@ internal class RunnerTests
         _fileSystem.AddDirectory(Path.Combine("root", "plot"));
         _fileSystem.AddFile(Path.Combine("root", "plot", "plot.json"), plotFile);
 
-        var result = await _sut.Act(Path.Combine("root", "plot", "plot.json"), [new BuiltInChapter(), new ErrorCausingChapter()], [typeof(ExecutionContext)], Path.Combine("root", "chapters", "compiledChapter.cs"));
+        var result = await _sut.Run(Path.Combine("root", "plot", "plot.json"), [new BuiltInChapter(), new ErrorCausingChapter()], [typeof(ExecutionContext)], Path.Combine("root", "chapters", "compiledChapter.cs"));
 
         result.IsLeft.ShouldBeTrue();
 
@@ -232,7 +232,7 @@ internal class RunnerTests
         _fileSystem.AddDirectory(Path.Combine("root", "plot"));
         _fileSystem.AddFile(Path.Combine("root", "plot", "plot.json"), plotFile);
 
-        var result = await _sut.Act(Path.Combine("root", "plot", "plot.json"), [new BuiltInChapter(), new ExceptionCausingChapter()], [typeof(ExecutionContext)], Path.Combine("root", "chapters", "compiledChapter.cs"));
+        var result = await _sut.Run(Path.Combine("root", "plot", "plot.json"), [new BuiltInChapter(), new ExceptionCausingChapter()], [typeof(ExecutionContext)], Path.Combine("root", "chapters", "compiledChapter.cs"));
 
         result.IsLeft.ShouldBeTrue();
 
@@ -286,7 +286,7 @@ internal class RunnerTests
         _fileSystem.AddDirectory(Path.Combine("root", "plot"));
         _fileSystem.AddFile(Path.Combine("root", "plot", "plot.json"), plotFile);
 
-        var result = await _sut.Act(Path.Combine("root", "plot", "plot.json"), [new BuiltInChapter(), new ErrorCausingChapter()], [typeof(ExecutionContext)], Path.Combine("root", "chapters", "compiledChapter.cs"));
+        var result = await _sut.Run(Path.Combine("root", "plot", "plot.json"), [new BuiltInChapter(), new ErrorCausingChapter()], [typeof(ExecutionContext)], Path.Combine("root", "chapters", "compiledChapter.cs"));
 
         result.IsRight.ShouldBeTrue();
 
@@ -342,7 +342,7 @@ internal class RunnerTests
         _fileSystem.AddDirectory(Path.Combine("root", "plot"));
         _fileSystem.AddFile(Path.Combine("root", "plot", "plot.json"), plotFile);
 
-        var result = await _sut.Act(Path.Combine("root", "plot", "plot.json"), [new BuiltInChapter(), new ExceptionCausingChapter()], [typeof(ExecutionContext)], Path.Combine("root", "chapters", "compiledChapter.cs"));
+        var result = await _sut.Run(Path.Combine("root", "plot", "plot.json"), [new BuiltInChapter(), new ExceptionCausingChapter()], [typeof(ExecutionContext)], Path.Combine("root", "chapters", "compiledChapter.cs"));
 
         result.IsRight.ShouldBeTrue();
 

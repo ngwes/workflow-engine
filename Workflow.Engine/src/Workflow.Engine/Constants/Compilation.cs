@@ -11,7 +11,7 @@ using Workflow.Engine.Chapters;
 
 namespace Workflow.Engine.Constants;
 
-public static class Compilation
+internal static class Compilation
 {
     public const string NetStandardAssembly = "netstandard, Version=2.1.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51";
     public const string SystemCollectionsAssembly = "System.Collections, Version=4.1.2.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a";

@@ -6,6 +6,6 @@ namespace Workflow.Engine.Extensions;
 
 internal static class TypesExtensions
 {
-    public static MetadataReference[] ToMetadataReferences(this Type[] types)
+    internal static MetadataReference[] ToMetadataReferences(this Type[] types)
         => [.. types.Select(t => MetadataReference.CreateFromFile(t.Assembly.Location)).ToList()];
 }
