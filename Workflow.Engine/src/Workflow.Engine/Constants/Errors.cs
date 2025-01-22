@@ -10,4 +10,6 @@ public static class Errors
     public static readonly Error NotFoundSourceCodeFileError = Error.WithCode("error-source-code-file-not-found");
 
     public static readonly Error ErrorCompileRules = Error.WithCode("error-compile-rules");
+
+    public static readonly Error GenericExceptionError = Error.WithCode("error-exception");
 }

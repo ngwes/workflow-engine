@@ -4,7 +4,8 @@ public class Error
 {
     public string Code { get; private set; }
     public string Message { get; private set; }
-    public object Context { get; set; }
+    public object Context { get; private set; }
+    public string StackTrace { get; private set; }
 
     private Error()
     {
@@ -16,6 +17,7 @@ public class Error
         {
             Code = code,
             Message = string.Empty,
+            StackTrace = string.Empty
         };
 
     public Error WithMessage(string message)
@@ -23,6 +25,25 @@ public class Error
         {
             Code = Code,
             Message = message,
-            Context = Context
+            Context = Context,
+            StackTrace = StackTrace
+        };
+
+    public Error WithContext(object context)
+        => new()
+        {
+            Code = Code,
+            Message = Message,
+            Context = context,
+            StackTrace = StackTrace
+        };
+
+    public Error WithStackTrace(string stackTrace)
+        => new()
+        {
+            Code = Code,
+            Message = Message,
+            Context = Context,
+            StackTrace = stackTrace
         };
 }

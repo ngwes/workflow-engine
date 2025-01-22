@@ -1,4 +1,5 @@
 ﻿using PipelineFp.Pipelines;
+using PipelineFp.Steps;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -53,16 +54,18 @@ public class Runner<T>(
             SourceCodePaths = sourceCodePaths,
             ExternalTypes = externalTypes
         })
-        .Flow(new List<Union<Func<RunnerContex<T>, Task<Either<Error, RunnerContex<T>>>>, PipelineFp.Steps.IConditionalAsyncStep<Error, RunnerContex<T>>, PipelineFp.Steps.IAsyncStep<Error, RunnerContex<T>>>>
+        .Flow(new List<Union<Func<RunnerContex<T>, Task<Either<Error, RunnerContex<T>>>>, IConditionalAsyncStep<Error, RunnerContex<T>>, IAsyncStep<Error, RunnerContex<T>>>>
         {
             SourceCodeRetrieving,
             PlotRetrieving,
             Compilation,
             ChaptersRetrieving
-        }, [], [])
+        })
         .BindAsync(_ => Pipeline<T>
                        .Given(new T())
-                       .Flow(_.CompiledChapters));
+                       .Flow(_.CompiledChapters,
+                            [new ErrorChapter<T>()],
+                            [new ExceptionChapter<T>()]));
 
     private Func<RunnerContex<T>, Task<Either<Error, RunnerContex<T>>>> SourceCodeRetrieving
         => context => sourceCodeProvider.Get(context.SourceCodePaths)
@@ -84,6 +87,7 @@ public class Runner<T>(
                              .Select(Activator.CreateInstance)
                              .Cast<IChapter<T>>()
                              .Union(context.BuiltInChapters)
+                             .Where(x => context.Plot.Chapters.Contains(x.GetType().Name))
                              .OrderBy(x => Array.IndexOf(context.Plot.Chapters, x.GetType().Name))
                              .ToArray()
                              .Map(_ => context.Tee(__ => __.CompiledChapters = _))
