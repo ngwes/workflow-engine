@@ -20,7 +20,17 @@ public class ChaptersEnricher<T>(
 {
     public IChapter<T>[] Enrich()
         => chapters
-        .Select(chapter => introductions.Reverse().Skip(1).Fold(new IntroductionDecoratorChapter<T>(chapter, introductions.Reverse().FirstOrDefault()), (s, c) => new IntroductionDecoratorChapter<T>(s, c)))
-        .Select(chapter => epilogues.Skip(1).Fold(new EpilogueDecoratorChapter<T>(chapter, epilogues.FirstOrDefault()), (s, c) => new EpilogueDecoratorChapter<T>(s, c)))
+        .Select(chapter => introductions
+                            .Reverse()
+                            .Skip(1)
+                            .Fold(new IntroductionDecoratorChapter<T>(chapter, introductions
+                                                                                .Reverse()
+                                                                                .FirstOrDefault()),
+                                                                     (s, c) => new IntroductionDecoratorChapter<T>(s, c)))
+        .Select(chapter => epilogues
+                            .Skip(1)
+                            .Fold(new EpilogueDecoratorChapter<T>(chapter, epilogues
+                                                                            .FirstOrDefault()),
+                                                                 (s, c) => new EpilogueDecoratorChapter<T>(s, c)))
         .ToArray();
 }
