@@ -6,7 +6,7 @@ using Workflow.Engine.Models;
 
 namespace Workflow.Engine.Chapters;
 
-internal class ExceptionChapter<T> : IExceptionChapter<T>
+internal class ExceptionChapter<T> : IExceptionChapter<T> where T : new()
 {
     public Task<Either<Error, T>> Forward(T context, Exception ex)
         => Either<Error, T>.Left(ex.ToError().WithContext(context)).AsTask();

@@ -5,7 +5,7 @@ using Workflow.Engine.Models;
 
 namespace Workflow.Engine.Run;
 
-internal class RunnerContex<T>
+internal class RunnerContex<T> where T : new()
 {
     internal string[] SourceCodePaths { get; set; } = [];
     internal string PlotPath { get; set; } = string.Empty;

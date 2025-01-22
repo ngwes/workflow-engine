@@ -3,11 +3,9 @@ using PipelineFp.Pipelines;
 using PipelineFp.Steps;
 using Shouldly;
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using TinyFp.Extensions;
 using Workflow.Engine.Compilation;
 using Workflow.Engine.Models;
 
@@ -47,13 +45,4 @@ internal class CompilerTests
 
         pipelineResult.Unwrap().ShouldBeEquivalentTo(new ExecutionContext().AddMemory("First", "FirstValue").AddMemory("Second", "SecondValue"));
     }
-}
-
-public class ExecutionContext
-{
-    public IReadOnlyDictionary<string, string> ExecutionMemory => _executionMemory;
-    private Dictionary<string, string> _executionMemory { get; set; } = [];
-
-    public ExecutionContext AddMemory(string key, string value)
-        => this.Tee(__ => _executionMemory.Add(key, value));
 }
