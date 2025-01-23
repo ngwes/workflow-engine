@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Abstractions.TestingHelpers;
 using System.Threading.Tasks;
+using Workflow.Engine.Chapters;
 using Workflow.Engine.Compilation;
 using Workflow.Engine.Infrastructure.PlotProviders;
 using Workflow.Engine.Infrastructure.SourceCodeProviders;
@@ -17,6 +18,7 @@ internal class RunnerTests
     private FilePlotProvider _plotProvider;
     private FileSourceCodeProvider _sourceCodeProvider;
     private Compiler _compiler;
+    private ChaptersProvider<ExecutionContext> _chaptersProvider;
     private MockFileSystem _fileSystem;
 
     [SetUp]
@@ -26,7 +28,8 @@ internal class RunnerTests
         _plotProvider = new(_fileSystem);
         _sourceCodeProvider = new(_fileSystem);
         _compiler = new();
-        _sut = new(_plotProvider, _sourceCodeProvider, _compiler);
+        _chaptersProvider = new(_plotProvider, _sourceCodeProvider, _compiler);
+        _sut = new(_chaptersProvider);
     }
 
     [Test]
