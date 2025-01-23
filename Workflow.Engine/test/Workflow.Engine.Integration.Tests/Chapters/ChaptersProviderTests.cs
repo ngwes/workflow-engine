@@ -5,7 +5,7 @@ using System.IO.Abstractions.TestingHelpers;
 using System.Linq;
 using System.Threading.Tasks;
 using TinyFp.Extensions;
-using Workflow.Engine.Chapters;
+using Workflow.Engine.ChaptersProvider;
 using Workflow.Engine.Compilation;
 using Workflow.Engine.Infrastructure.PlotProviders;
 using Workflow.Engine.Infrastructure.SourceCodeProviders;

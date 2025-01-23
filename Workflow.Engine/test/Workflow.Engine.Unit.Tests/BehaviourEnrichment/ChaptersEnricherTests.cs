@@ -1,11 +1,9 @@
 ﻿using PipelineFp.Pipelines;
 using Shouldly;
 using System;
-using System.Collections.Generic;
 using System.Threading.Tasks;
 using TinyFp;
 using TinyFp.Extensions;
-using Workflow.Engine.Chapters;
 using Workflow.Engine.Enrichment;
 using Workflow.Engine.Models;
 using Workflow.Engine.Unit.Tests.Compilation;
@@ -36,19 +34,19 @@ internal class ChaptersEnricherTests
         .Map(_ => Either<Error, ExecutionContext>.Right(_))
         .AsTask();
 
+    private readonly IntroductionsProvider<ExecutionContext> Introductions = () => [FirstIntroduction, SecondIntroduction];
+    private readonly EpiloguesProvider<ExecutionContext> Epilogues = () => [FirstEpilogue, SecondEpilogue];
+
     [SetUp]
     public void Setup()
     {
-        _sut = new(
-            [new FirstBuiltInChapter(), new SecondBuiltInChapter()],
-            [FirstIntroduction, SecondIntroduction],
-            [FirstEpilogue, SecondEpilogue]);
+        _sut = new(Introductions, Epilogues);
     }
 
     [Test]
     public async Task Enrich_CorrectlyEnrichChaptersWithIntroductionAndEpilogue_AndDoesItInRegistrationOrder()
     {
-        var decoratedChapters = _sut.Enrich();
+        var decoratedChapters = _sut.Enrich([new FirstBuiltInChapter(), new SecondBuiltInChapter()]);
 
         var pipelineResult = await Pipeline<ExecutionContext>
             .Given(new ExecutionContext())
@@ -69,21 +67,5 @@ internal class ChaptersEnricherTests
                                          .AddMemory("Second", "FirstValue plus SecondValue")
                                          .AddMemory("FirstEpilogue 2", "FirstEpilogueValue")
                                          .AddMemory("SecondEpilogue 3", "SecondEpilogueValue"));
-    }
-}
-
-public class FirstBuiltInChapter : IChapter<ExecutionContext>
-{
-    public Task<Either<Error, ExecutionContext>> Forward(ExecutionContext context)
-    {
-        return Either<Error, ExecutionContext>.Right(context.Tee(_ => _.AddMemory("First", "FirstValue"))).AsTask();
-    }
-}
-
-public class SecondBuiltInChapter : IChapter<ExecutionContext>
-{
-    public Task<Either<Error, ExecutionContext>> Forward(ExecutionContext context)
-    {
-        return Either<Error, ExecutionContext>.Right(context.Tee(_ => _.AddMemory("Second", $"{_.ExecutionMemory.GetValueOrDefault("First")} plus SecondValue"))).AsTask();
     }
 }

@@ -1,8 +1,9 @@
 ﻿using System;
 using System.Reflection;
+using Workflow.Engine.Chapters;
 using Workflow.Engine.Models;
 
-namespace Workflow.Engine.Chapters;
+namespace Workflow.Engine.ChaptersProvider;
 
 internal class ChaptersProviderContex<T> where T : new()
 {

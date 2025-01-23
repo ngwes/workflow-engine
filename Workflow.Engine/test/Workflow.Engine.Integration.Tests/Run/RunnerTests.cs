@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Abstractions.TestingHelpers;
 using System.Threading.Tasks;
-using Workflow.Engine.Chapters;
+using Workflow.Engine.ChaptersProvider;
 using Workflow.Engine.Compilation;
 using Workflow.Engine.Infrastructure.PlotProviders;
 using Workflow.Engine.Infrastructure.SourceCodeProviders;
@@ -246,7 +246,7 @@ internal class RunnerTests
         error.Context.ShouldBeEquivalentTo(new ExecutionContext()
                                                     .AddMemory("Compiled", "CompiledChapterValue")
                                                     .AddMemory("BuiltIn", "CompiledChapterValue plus BuiltInValue"));
-        error.StackTrace.ShouldContain("at Workflow.Engine.Integration.Tests.Run.ExceptionCausingChapter.Forward(ExecutionContext context)");
+        error.StackTrace.ShouldContain("at Workflow.Engine.Integration.Tests.ExceptionCausingChapter.Forward(ExecutionContext context)");
 
     }
 

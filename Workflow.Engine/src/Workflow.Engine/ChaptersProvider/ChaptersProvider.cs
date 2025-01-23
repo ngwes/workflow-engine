@@ -6,13 +6,14 @@ using System.Linq;
 using System.Threading.Tasks;
 using TinyFp;
 using TinyFp.Extensions;
+using Workflow.Engine.Chapters;
 using Workflow.Engine.Compilation;
 using Workflow.Engine.Extensions;
 using Workflow.Engine.Models;
 using Workflow.Engine.PlotProviders;
 using Workflow.Engine.SourceCodeProvider;
 
-namespace Workflow.Engine.Chapters;
+namespace Workflow.Engine.ChaptersProvider;
 
 public interface IChaptersProvider<T> where T : new()
 {
