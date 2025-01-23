@@ -1,0 +1,37 @@
+name: Publish NuGet Packages
+
+on: workflow_dispatch
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v2
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v1
+        with:
+          dotnet-version: '8.0.0'
+
+      - name: Restore dependencies
+        run: dotnet restore
+
+      - name: Build
+        run: dotnet build --configuration Release
+
+      - name: Run tests
+        run: dotnet test --configuration Release --no-restore
+
+      - name: Pack Engine
+        run: dotnet pack ./Workflow.Engine/src/Workflow.Engine/Workflow.Engine.csproj --configuration Release --output ./nupkgs
+
+      - name: Pack Infrastructure
+        run: dotnet pack ./Workflow.Engine/src/Workflow.Engine.Infrastructure/Workflow.Engine.Infrastructure.csproj --configuration Release --output ./nupkgs
+        
+      - name: Publish Workflow.Engine to NuGet
+        run: dotnet nuget push ./nupkgs/Workflow.Engine.*.nupkg --api-key ${{ secrets.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json
+
+      - name: Publish Workflow.Engine.Infrastructure to NuGet
+        run: dotnet nuget push ./nupkgs/Workflow.Engine.Infrastructure.*.nupkg --api-key ${{ secrets.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json
