@@ -33,5 +33,3 @@ jobs:
       - name: Publish Workflow.Engine to NuGet
         run: dotnet nuget push ./nupkgs/Workflow.Engine.*.nupkg --api-key ${{ secrets.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json
 
-      - name: Publish Workflow.Engine.Infrastructure to NuGet
-        run: dotnet nuget push ./nupkgs/Workflow.Engine.Infrastructure.*.nupkg --api-key ${{ secrets.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json
