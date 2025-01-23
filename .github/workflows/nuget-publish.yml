@@ -33,13 +33,9 @@ jobs:
 
       - name: Pack Infrastructure
         run: dotnet pack ./Workflow.Engine/src/Workflow.Engine.Infrastructure/Workflow.Engine.Infrastructure.csproj --configuration Release --output ./nupkgs
+        
+      - name: Publish Workflow.Engine to NuGet
+        run: dotnet nuget push ./nupkgs/Workflow.Engine.*.nupkg --api-key ${{ secrets.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json
 
-      - name: Publish NuGet Package Engine
-        run: dotnet nuget push ./nupkgs/*.nupkg --api-key ${{ secrets.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json
-        env:
-          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
-
-      - name: Publish NuGet Package Infrastructure
-        run: dotnet nuget push ./nupkgs/*.nupkg --api-key ${{ secrets.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json
-        env:
-          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+      - name: Publish Workflow.Engine.Infrastructure to NuGet
+        run: dotnet nuget push ./nupkgs/Workflow.Engine.Infrastructure.*.nupkg --api-key ${{ secrets.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json
