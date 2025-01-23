@@ -38,7 +38,7 @@ jobs:
           git config --global user.name "github-actions[bot]"
           git config --global user.email "github-actions[bot]@users.noreply.github.com"
           git tag v${{ steps.get_version.outputs.VERSION }}
-          git push https://${{ REPO_ACCESS_USER }}:${{ secrets.REPO_ACCESS_TOKEN }}@github.com/${{ github.repository }} v${{ steps.get_version.outputs.VERSION }}
+          git push https://${{ secrets.REPO_ACCESS_USER }}:${{ secrets.REPO_ACCESS_TOKEN }}@github.com/${{ github.repository }} v${{ steps.get_version.outputs.VERSION }}
 
       - name: Pack Engine
         run: dotnet pack src/Workflow.Engine/Workflow.Engine.csproj --configuration Release /p:PackageVersion=${{ steps.get_version.outputs.VERSION }} --output ./nupkgs
