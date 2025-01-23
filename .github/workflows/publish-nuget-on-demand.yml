@@ -1,4 +1,4 @@
-name: Publish NuGet Packages
+name: Publish NuGet Packages On demand
 
 on: workflow_dispatch
 
