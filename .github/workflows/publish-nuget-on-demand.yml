@@ -25,10 +25,10 @@ jobs:
         run: dotnet test --configuration Release --no-restore
 
       - name: Pack Engine
-        run: dotnet pack ./Workflow.Engine/src/Workflow.Engine/Workflow.Engine.csproj --configuration Release --output ./nupkgs
+        run: dotnet pack src/Workflow.Engine/Workflow.Engine.csproj --configuration Release --output ./nupkgs
 
       - name: Pack Infrastructure
-        run: dotnet pack ./Workflow.Engine/src/Workflow.Engine.Infrastructure/Workflow.Engine.Infrastructure.csproj --configuration Release --output ./nupkgs
+        run: dotnet pack src/Workflow.Engine.Infrastructure/Workflow.Engine.Infrastructure.csproj --configuration Release --output ./nupkgs
         
       - name: Publish Workflow.Engine to NuGet
         run: dotnet nuget push ./nupkgs/Workflow.Engine.*.nupkg --api-key ${{ secrets.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json
