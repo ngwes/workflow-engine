@@ -12,7 +12,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v2
+        uses: actions/checkout@v3
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v1
@@ -20,7 +20,7 @@ jobs:
           dotnet-version: '8.0.x'
 
       - name: Restore dependencies
-        run: dotnet restore
+        run: dotnet restore --disable-build-servers --force-evaluate -v n
 
       - name: Build
         run: dotnet build --configuration Release
@@ -36,6 +36,3 @@ jobs:
         
       - name: Publish Workflow.Engine to NuGet
         run: dotnet nuget push ./nupkgs/Workflow.Engine.*.nupkg --api-key ${{ secrets.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json
-
-      - name: Publish Workflow.Engine.Infrastructure to NuGet
-        run: dotnet nuget push ./nupkgs/Workflow.Engine.Infrastructure.*.nupkg --api-key ${{ secrets.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json
