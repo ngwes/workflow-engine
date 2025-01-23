@@ -1,4 +1,4 @@
-name: Publish NuGet Packages
+name: Publish NuGet Packages on completed pull request
 
 on:
   pull_request:
