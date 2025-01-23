@@ -16,7 +16,7 @@ jobs:
           dotnet-version: '8.0.x'
 
       - name: Restore dependencies
-        run: dotnet restore --disable-build-servers --force-evaluate -v d
+        run: dotnet restore --disable-build-servers --force-evaluate -v n
 
       - name: Build
         run: dotnet build --configuration Release
