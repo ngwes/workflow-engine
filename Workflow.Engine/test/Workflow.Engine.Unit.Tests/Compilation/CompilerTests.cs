@@ -1,4 +1,5 @@
-﻿using PipelineFp.Pipelines;
+﻿using Microsoft.CodeAnalysis;
+using PipelineFp.Pipelines;
 using PipelineFp.Steps;
 using Shouldly;
 using System;
@@ -26,7 +27,7 @@ internal class CompilerTests
         var source = await File.ReadAllTextAsync(".\\Stubs\\TestStep.cs");
         var source2 = await File.ReadAllTextAsync(".\\Stubs\\TestStepSecond.cs");
 
-        var resultAssembly = _sut.Compile([source, source2]);
+        var resultAssembly = _sut.Compile([source, source2], [MetadataReference.CreateFromFile(typeof(ExecutionContext).Assembly.Location)]);
 
         resultAssembly.IsRight.ShouldBeTrue();
 
@@ -43,5 +44,15 @@ internal class CompilerTests
         pipelineResult.IsRight.ShouldBeTrue();
 
         pipelineResult.Unwrap().ShouldBeEquivalentTo(new ExecutionContext().AddMemory("First", "FirstValue").AddMemory("Second", "SecondValue"));
+    }
+
+    [Test]
+    public async Task Get_ReturnsAnError_WhenThereAreCompilationErrors()
+    {
+        var source = await File.ReadAllTextAsync(".\\Stubs\\TestStepWithErrors.cs");
+
+        var resultAssembly = _sut.Compile([source], [MetadataReference.CreateFromFile(typeof(ExecutionContext).Assembly.Location)]);
+
+        resultAssembly.IsLeft.ShouldBeTrue();
     }
 }

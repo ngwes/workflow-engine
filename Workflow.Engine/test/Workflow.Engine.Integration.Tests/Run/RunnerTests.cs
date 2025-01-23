@@ -3,19 +3,22 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Abstractions.TestingHelpers;
 using System.Threading.Tasks;
+using Workflow.Engine.ChaptersProvider;
 using Workflow.Engine.Compilation;
 using Workflow.Engine.Infrastructure.PlotProviders;
 using Workflow.Engine.Infrastructure.SourceCodeProviders;
+using Workflow.Engine.Models;
 using Workflow.Engine.Run;
 
 namespace Workflow.Engine.Integration.Tests.Run;
 
 internal class RunnerTests
 {
-    private Runner _sut;
+    private Runner<ExecutionContext> _sut;
     private FilePlotProvider _plotProvider;
     private FileSourceCodeProvider _sourceCodeProvider;
     private Compiler _compiler;
+    private ChaptersProvider<ExecutionContext> _chaptersProvider;
     private MockFileSystem _fileSystem;
 
     [SetUp]
@@ -25,7 +28,8 @@ internal class RunnerTests
         _plotProvider = new(_fileSystem);
         _sourceCodeProvider = new(_fileSystem);
         _compiler = new();
-        _sut = new(_plotProvider, _sourceCodeProvider, _compiler);
+        _chaptersProvider = new(_plotProvider, _sourceCodeProvider, _compiler);
+        _sut = new(_chaptersProvider);
     }
 
     [Test]
@@ -38,10 +42,11 @@ internal class RunnerTests
            using TinyFp.Extensions;
            using Workflow.Engine.Chapters;
            using Workflow.Engine.Models;
+           using Workflow.Engine.Integration.Tests.Run;
 
            namespace Workflow.Engine.Infrastructure.Unit.Tests.Stubs;
 
-           public class CompiledChapter : IChapter
+           public class CompiledChapter : IChapter<ExecutionContext>
            {
                public Task<Either<Error, ExecutionContext>> Forward(ExecutionContext context)
                {
@@ -66,7 +71,7 @@ internal class RunnerTests
         _fileSystem.AddDirectory(Path.Combine("root", "plot"));
         _fileSystem.AddFile(Path.Combine("root", "plot", "plot.json"), plotFile);
 
-        var result = await _sut.Act(Path.Combine("root", "plot", "plot.json"), Path.Combine("root", "chapters", "compiledChapter.cs"));
+        var result = await _sut.Run(Path.Combine("root", "plot", "plot.json"), [typeof(ExecutionContext)], Path.Combine("root", "chapters", "compiledChapter.cs"));
 
         result.IsRight.ShouldBeTrue();
 
@@ -90,10 +95,11 @@ internal class RunnerTests
            using TinyFp.Extensions;
            using Workflow.Engine.Chapters;
            using Workflow.Engine.Models;
+           using Workflow.Engine.Integration.Tests.Run;
 
            namespace Workflow.Engine.Infrastructure.Unit.Tests.Stubs;
 
-           public class CompiledChapter : IChapter
+           public class CompiledChapter : IChapter<ExecutionContext>
            {
                public Task<Either<Error, ExecutionContext>> Forward(ExecutionContext context)
                {
@@ -118,7 +124,228 @@ internal class RunnerTests
         _fileSystem.AddDirectory(Path.Combine("root", "plot"));
         _fileSystem.AddFile(Path.Combine("root", "plot", "plot.json"), plotFile);
 
-        var result = await _sut.Act(Path.Combine("root", "plot", "plot.json"), [new BuiltInChapter()], Path.Combine("root", "chapters", "compiledChapter.cs"));
+        var result = await _sut.Run(Path.Combine("root", "plot", "plot.json"), [new BuiltInChapter()], [typeof(ExecutionContext)], Path.Combine("root", "chapters", "compiledChapter.cs"));
+
+        result.IsRight.ShouldBeTrue();
+
+        result.Unwrap().ExecutionMemory.ShouldBeEquivalentTo(
+            new Dictionary<string, string>
+            {
+                {
+                    "Compiled",
+                    "CompiledChapterValue"
+                },
+                {
+                    "BuiltIn",
+                    "CompiledChapterValue plus BuiltInValue"
+                }
+            });
+    }
+
+    [Test]
+    public async Task Act_WhenBuiltInChapter_AndSomeError_AndTheErrorStepIsInPlot_ReturnsTheError()
+    {
+        var chapterToCompile =
+           """
+           using System.Threading.Tasks;
+           using TinyFp;
+           using TinyFp.Extensions;
+           using Workflow.Engine.Chapters;
+           using Workflow.Engine.Models;
+           using Workflow.Engine.Integration.Tests.Run;
+
+           namespace Workflow.Engine.Infrastructure.Unit.Tests.Stubs;
+
+           public class CompiledChapter : IChapter<ExecutionContext>
+           {
+               public Task<Either<Error, ExecutionContext>> Forward(ExecutionContext context)
+               {
+                   return Either<Error, ExecutionContext>.Right(context.Tee(_ => _.AddMemory("Compiled", "CompiledChapterValue"))).AsTask();
+               }
+           }
+           """;
+
+        var compiledChapterFile = new MockFileData(chapterToCompile);
+        _fileSystem.AddDirectory(Path.Combine("root", "chapters"));
+        _fileSystem.AddFile(Path.Combine("root", "chapters", "compiledChapter.cs"), compiledChapterFile);
+
+        var plot =
+            """
+            [
+            "CompiledChapter",
+            "BuiltInChapter",
+            "ErrorCausingChapter"
+            ]
+            """;
+
+        var plotFile = new MockFileData(plot);
+        _fileSystem.AddDirectory(Path.Combine("root", "plot"));
+        _fileSystem.AddFile(Path.Combine("root", "plot", "plot.json"), plotFile);
+
+        var result = await _sut.Run(Path.Combine("root", "plot", "plot.json"), [new BuiltInChapter(), new ErrorCausingChapter()], [typeof(ExecutionContext)], Path.Combine("root", "chapters", "compiledChapter.cs"));
+
+        result.IsLeft.ShouldBeTrue();
+
+        var error = result.UnwrapLeft();
+
+        error.ShouldBeEquivalentTo(Error.WithCode("error-from-chapter")
+                                        .WithMessage("Error from chapter")
+                                        .WithContext(new ExecutionContext()
+                                                    .AddMemory("Compiled", "CompiledChapterValue")
+                                                    .AddMemory("BuiltIn", "CompiledChapterValue plus BuiltInValue")));
+    }
+
+    [Test]
+    public async Task Act_WhenBuiltInChapter_AndSomeException_AndTheExceptionStepIsInPlot_ReturnsAnErrorWithException()
+    {
+        var chapterToCompile =
+           """
+           using System.Threading.Tasks;
+           using TinyFp;
+           using TinyFp.Extensions;
+           using Workflow.Engine.Chapters;
+           using Workflow.Engine.Models;
+           using Workflow.Engine.Integration.Tests.Run;
+
+           namespace Workflow.Engine.Infrastructure.Unit.Tests.Stubs;
+
+           public class CompiledChapter : IChapter<ExecutionContext>
+           {
+               public Task<Either<Error, ExecutionContext>> Forward(ExecutionContext context)
+               {
+                   return Either<Error, ExecutionContext>.Right(context.Tee(_ => _.AddMemory("Compiled", "CompiledChapterValue"))).AsTask();
+               }
+           }
+           """;
+
+        var compiledChapterFile = new MockFileData(chapterToCompile);
+        _fileSystem.AddDirectory(Path.Combine("root", "chapters"));
+        _fileSystem.AddFile(Path.Combine("root", "chapters", "compiledChapter.cs"), compiledChapterFile);
+
+        var plot =
+            """
+            [
+            "CompiledChapter",
+            "BuiltInChapter",
+            "ExceptionCausingChapter"
+            ]
+            """;
+
+        var plotFile = new MockFileData(plot);
+        _fileSystem.AddDirectory(Path.Combine("root", "plot"));
+        _fileSystem.AddFile(Path.Combine("root", "plot", "plot.json"), plotFile);
+
+        var result = await _sut.Run(Path.Combine("root", "plot", "plot.json"), [new BuiltInChapter(), new ExceptionCausingChapter()], [typeof(ExecutionContext)], Path.Combine("root", "chapters", "compiledChapter.cs"));
+
+        result.IsLeft.ShouldBeTrue();
+
+        var error = result.UnwrapLeft();
+
+        error.Code.ShouldBe("error-exception");
+        error.Message.ShouldBe("Exception Message");
+        error.Context.ShouldBeEquivalentTo(new ExecutionContext()
+                                                    .AddMemory("Compiled", "CompiledChapterValue")
+                                                    .AddMemory("BuiltIn", "CompiledChapterValue plus BuiltInValue"));
+        error.StackTrace.ShouldContain("at Workflow.Engine.Integration.Tests.ExceptionCausingChapter.Forward(ExecutionContext context)");
+
+    }
+
+    [Test]
+    public async Task Act_WhenBuiltInChapter_AndSomeError_ButTheErrorIsNotInPlot_LetStillTheFlowContinue()
+    {
+        var chapterToCompile =
+           """
+           using System.Threading.Tasks;
+           using TinyFp;
+           using TinyFp.Extensions;
+           using Workflow.Engine.Chapters;
+           using Workflow.Engine.Models;
+           using Workflow.Engine.Integration.Tests.Run;
+
+           namespace Workflow.Engine.Infrastructure.Unit.Tests.Stubs;
+
+           public class CompiledChapter : IChapter<ExecutionContext>
+           {
+               public Task<Either<Error, ExecutionContext>> Forward(ExecutionContext context)
+               {
+                   return Either<Error, ExecutionContext>.Right(context.Tee(_ => _.AddMemory("Compiled", "CompiledChapterValue"))).AsTask();
+               }
+           }
+           """;
+
+        var compiledChapterFile = new MockFileData(chapterToCompile);
+        _fileSystem.AddDirectory(Path.Combine("root", "chapters"));
+        _fileSystem.AddFile(Path.Combine("root", "chapters", "compiledChapter.cs"), compiledChapterFile);
+
+        var plot =
+            """
+            [
+            "CompiledChapter",
+            "BuiltInChapter"
+            ]
+            """;
+
+        var plotFile = new MockFileData(plot);
+        _fileSystem.AddDirectory(Path.Combine("root", "plot"));
+        _fileSystem.AddFile(Path.Combine("root", "plot", "plot.json"), plotFile);
+
+        var result = await _sut.Run(Path.Combine("root", "plot", "plot.json"), [new BuiltInChapter(), new ErrorCausingChapter()], [typeof(ExecutionContext)], Path.Combine("root", "chapters", "compiledChapter.cs"));
+
+        result.IsRight.ShouldBeTrue();
+
+        result.Unwrap().ExecutionMemory.ShouldBeEquivalentTo(
+            new Dictionary<string, string>
+            {
+                {
+                    "Compiled",
+                    "CompiledChapterValue"
+                },
+                {
+                    "BuiltIn",
+                    "CompiledChapterValue plus BuiltInValue"
+                }
+            });
+    }
+    [Test]
+    public async Task Act_WhenBuiltInChapter_AndSomeException_ButTheExceptionIsNotInPlot_LetStillTheFlowContinue()
+    {
+        var chapterToCompile =
+           """
+           using System.Threading.Tasks;
+           using TinyFp;
+           using TinyFp.Extensions;
+           using Workflow.Engine.Chapters;
+           using Workflow.Engine.Models;
+           using Workflow.Engine.Integration.Tests.Run;
+
+           namespace Workflow.Engine.Infrastructure.Unit.Tests.Stubs;
+
+           public class CompiledChapter : IChapter<ExecutionContext>
+           {
+               public Task<Either<Error, ExecutionContext>> Forward(ExecutionContext context)
+               {
+                   return Either<Error, ExecutionContext>.Right(context.Tee(_ => _.AddMemory("Compiled", "CompiledChapterValue"))).AsTask();
+               }
+           }
+           """;
+
+        var compiledChapterFile = new MockFileData(chapterToCompile);
+        _fileSystem.AddDirectory(Path.Combine("root", "chapters"));
+        _fileSystem.AddFile(Path.Combine("root", "chapters", "compiledChapter.cs"), compiledChapterFile);
+
+        var plot =
+            """
+            [
+            "CompiledChapter",
+            "BuiltInChapter"
+            ]
+            """;
+
+        var plotFile = new MockFileData(plot);
+        _fileSystem.AddDirectory(Path.Combine("root", "plot"));
+        _fileSystem.AddFile(Path.Combine("root", "plot", "plot.json"), plotFile);
+
+        var result = await _sut.Run(Path.Combine("root", "plot", "plot.json"), [new BuiltInChapter(), new ExceptionCausingChapter()], [typeof(ExecutionContext)], Path.Combine("root", "chapters", "compiledChapter.cs"));
 
         result.IsRight.ShouldBeTrue();
 
