@@ -6,7 +6,6 @@ on:
       PackageVersion:
         description: 'NUGET PACKAGE VERSION'
         required: true
-        type: environment
 
 jobs:
   build:
