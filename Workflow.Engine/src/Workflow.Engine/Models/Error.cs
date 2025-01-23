@@ -1,5 +1,8 @@
-﻿namespace Workflow.Engine.Models;
+﻿using System.Diagnostics.CodeAnalysis;
 
+namespace Workflow.Engine.Models;
+
+[ExcludeFromCodeCoverage]
 public class Error
 {
     public string Code { get; private set; }

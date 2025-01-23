@@ -1,7 +1,9 @@
-﻿using System.Linq;
+﻿using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 
 namespace Workflow.Engine.Models;
 
+[ExcludeFromCodeCoverage]
 public class Plot
 {
     public string[] Chapters { get; }

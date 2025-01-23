@@ -45,4 +45,14 @@ internal class CompilerTests
 
         pipelineResult.Unwrap().ShouldBeEquivalentTo(new ExecutionContext().AddMemory("First", "FirstValue").AddMemory("Second", "SecondValue"));
     }
+
+    [Test]
+    public async Task Get_ReturnsAnError_WhenThereAreCompilationErrors()
+    {
+        var source = await File.ReadAllTextAsync(".\\Stubs\\TestStepWithErrors.cs");
+
+        var resultAssembly = _sut.Compile([source], [MetadataReference.CreateFromFile(typeof(ExecutionContext).Assembly.Location)]);
+
+        resultAssembly.IsLeft.ShouldBeTrue();
+    }
 }
