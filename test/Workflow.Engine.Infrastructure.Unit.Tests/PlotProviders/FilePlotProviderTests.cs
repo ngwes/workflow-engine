@@ -31,7 +31,7 @@ internal class FilePlotProviderTests
         var file = new MockFileData(plotFileContent);
         _fileSystem.AddDirectory(Path.Combine("root", "first"));
         _fileSystem.AddFile(Path.Combine("root", "first", "second.json"), file);
-        var result = await _sut.Get("root\\first\\second.json");
+        var result = await _sut.Get(Path.Combine("root", "first", "second.json"));
 
         result.IsRight.ShouldBe(true);
         result.Unwrap().Chapters.ShouldBeEquivalentTo(new string[] { "firstChapter", "secondChapter" });
@@ -50,7 +50,7 @@ internal class FilePlotProviderTests
         var file = new MockFileData(plotFileContent);
         _fileSystem.AddDirectory(Path.Combine("root", "first"));
         _fileSystem.AddFile(Path.Combine("root", "first", "third.json"), file);
-        var result = await _sut.Get("root\\first\\second.json");
+        var result = await _sut.Get(Path.Combine("root", "first", "second.json"));
 
         result.IsLeft.ShouldBe(true);
     }

@@ -24,8 +24,8 @@ internal class CompilerTests
     [Test]
     public async Task Get_ReturnsTheRightChapters_WhenThereAreNoErrors()
     {
-        var source = await File.ReadAllTextAsync(".\\Stubs\\TestStep.cs");
-        var source2 = await File.ReadAllTextAsync(".\\Stubs\\TestStepSecond.cs");
+        var source = await File.ReadAllTextAsync(Path.Combine(".", "Stubs", "TestStep.cs"));
+        var source2 = await File.ReadAllTextAsync(Path.Combine(".", "Stubs", "TestStepSecond.cs"));
 
         var resultAssembly = _sut.Compile([source, source2], [MetadataReference.CreateFromFile(typeof(ExecutionContext).Assembly.Location)]);
 
@@ -49,7 +49,7 @@ internal class CompilerTests
     [Test]
     public async Task Get_ReturnsAnError_WhenThereAreCompilationErrors()
     {
-        var source = await File.ReadAllTextAsync(".\\Stubs\\TestStepWithErrors.cs");
+        var source = await File.ReadAllTextAsync(Path.Combine(".", "Stubs", "TestStepWithErrors.cs"));
 
         var resultAssembly = _sut.Compile([source], [MetadataReference.CreateFromFile(typeof(ExecutionContext).Assembly.Location)]);
 
