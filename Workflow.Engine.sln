@@ -11,7 +11,7 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "test", "test", "{538B949A-1
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Workflow.Engine.Unit.Tests", "test\Workflow.Engine.Unit.Tests\Workflow.Engine.Unit.Tests.csproj", "{83CDDB0D-1089-45B7-9509-EC79A879F0EA}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Workflow.Engine.Infrastructure", "src\WorkFlow.Engine.Infrastructure\Workflow.Engine.Infrastructure.csproj", "{CEBFB95D-0B58-4538-8CC5-DD27A25356C6}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Workflow.Engine.Infrastructure", "src\Workflow.Engine.Infrastructure\Workflow.Engine.Infrastructure.csproj", "{CEBFB95D-0B58-4538-8CC5-DD27A25356C6}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Workflow.Engine.Infrastructure.Unit.Tests", "test\Workflow.Engine.Infrastructure.Unit.Tests\Workflow.Engine.Infrastructure.Unit.Tests.csproj", "{40DED72A-E34A-471E-B634-52AE801A27EF}"
 EndProject
@@ -22,7 +22,7 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution items", "Solution 
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Workflow.Engine.Integration.Tests", "test\Workflow.Engine.Integration.Tests\Workflow.Engine.Integration.Tests.csproj", "{CC539513-3B63-4EFE-B527-CEEA3017A3C6}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Workflow.Engine.Extensions", "Workflow.Engine.Extensions\Workflow.Engine.Extensions.csproj", "{AE90F8CB-5BE5-4D39-90E2-036A34CD4C5E}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Workflow.Engine.Extensions", "src\Workflow.Engine.Extensions\Workflow.Engine.Extensions.csproj", "{AE90F8CB-5BE5-4D39-90E2-036A34CD4C5E}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

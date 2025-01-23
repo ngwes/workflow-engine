@@ -28,7 +28,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<ProjectReference Include="..\..\src\WorkFlow.Engine.Infrastructure\Workflow.Engine.Infrastructure.csproj" />
+	  <ProjectReference Include="..\..\src\Workflow.Engine.Infrastructure\Workflow.Engine.Infrastructure.csproj" />
 	</ItemGroup>
 
 	<ItemGroup>
