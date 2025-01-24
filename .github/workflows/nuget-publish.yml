@@ -6,6 +6,10 @@ on:
       - main
     types: [closed]
   workflow_dispatch:
+    inputs:
+      PackageVersion:
+        description: 'NUGET PACKAGE VERSION'
+        required: true
 
 jobs:
   build:
@@ -13,7 +17,9 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
+        with:
+          ref: 'main'
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v1
