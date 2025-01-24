@@ -6,10 +6,6 @@ on:
       - main
     types: [closed]
   workflow_dispatch:
-    inputs:
-      PackageVersion:
-        description: 'NUGET PACKAGE VERSION'
-        required: true
 
 jobs:
   build:
