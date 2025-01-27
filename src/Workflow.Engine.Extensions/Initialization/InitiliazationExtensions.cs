@@ -1,4 +1,5 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
+using System.IO.Abstractions;
 using Workflow.Engine.ChaptersProvider;
 using Workflow.Engine.Compilation;
 using Workflow.Engine.Infrastructure.PlotProviders;
@@ -15,6 +16,7 @@ public static class InitiliazationExtensions
         this IServiceCollection services) where T : new()
         => services
         .AddSingleton<ICompiler, Compiler>()
+        .AddSingleton<IFileSystem, FileSystem>()
         .AddSingleton<IChaptersProvider<T>, ChaptersProvider<T>>()
         .AddSingleton<IRunner<T>, Runner<T>>();
 
@@ -30,9 +32,7 @@ public static class InitiliazationExtensions
         IPlotProvider plotProvider,
         ISourceCodeProvider sourceCodeProvider) where T : new()
         => services
-        .AddSingleton<ICompiler, Compiler>()
-        .AddSingleton<IChaptersProvider<T>, ChaptersProvider<T>>()
-        .AddSingleton<IRunner<T>, Runner<T>>()
+        .AddWorkflowEngine<T>()
         .AddCustomPlotProvider(plotProvider)
         .AddCustomSourceCodeProvider(sourceCodeProvider);
 
