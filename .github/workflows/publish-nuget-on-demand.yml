@@ -1,6 +1,14 @@
 name: Publish NuGet Packages On demand
 
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      PackageVersion:
+        description: 'NUGET PACKAGE VERSION'
+        required: true
+      Tag:
+        description: 'TAG VERSION'
+        required: true
 
 jobs:
   build:
@@ -8,7 +16,9 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
+        with:
+          ref: '${{ inputs.Tag }}'
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v1
@@ -25,10 +35,10 @@ jobs:
         run: dotnet test --configuration Release --no-restore
 
       - name: Pack Engine
-        run: dotnet pack src/Workflow.Engine/Workflow.Engine.csproj --configuration Release --output ./nupkgs
+        run: dotnet pack src/Workflow.Engine/Workflow.Engine.csproj --configuration Release /p:PackageVersion=${{ inputs.PackageVersion }} --output ./nupkgs
 
       - name: Pack Infrastructure
-        run: dotnet pack src/Workflow.Engine.Infrastructure/Workflow.Engine.Infrastructure.csproj --configuration Release --output ./nupkgs
+        run: dotnet pack src/Workflow.Engine.Infrastructure/Workflow.Engine.Infrastructure.csproj --configuration Release /p:PackageVersion=${{ inputs.PackageVersion }} --output ./nupkgs
         
       - name: Publish Workflow.Engine to NuGet
         run: dotnet nuget push ./nupkgs/Workflow.Engine.*.nupkg --api-key ${{ secrets.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json

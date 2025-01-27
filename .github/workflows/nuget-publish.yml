@@ -5,6 +5,7 @@ on:
     branches:
       - main
     types: [closed]
+  workflow_dispatch:
 
 jobs:
   build:
@@ -12,7 +13,9 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
+        with:
+          ref: 'main'
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v1
@@ -37,7 +40,7 @@ jobs:
           git config --global user.name "github-actions[bot]"
           git config --global user.email "github-actions[bot]@users.noreply.github.com"
           git tag v${{ steps.get_version.outputs.VERSION }}
-          git push https://x-access-token:${{ secrets.REPO_ACCESS_TOKEN }}@github.com/${{ github.repository }} v${{ steps.get_version.outputs.VERSION }}
+          git push https://${{ secrets.REPO_ACCESS_USER }}:${{ secrets.REPO_ACCESS_TOKEN }}@github.com/${{ secrets.REPO_ACCESS_USER }}/workflow-engine v${{ steps.get_version.outputs.VERSION }}
 
       - name: Pack Engine
         run: dotnet pack src/Workflow.Engine/Workflow.Engine.csproj --configuration Release /p:PackageVersion=${{ steps.get_version.outputs.VERSION }} --output ./nupkgs
