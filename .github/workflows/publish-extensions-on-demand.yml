@@ -1,0 +1,41 @@
+name: Publish NuGet Extensions On demand
+
+on:
+  workflow_dispatch:
+    inputs:
+      PackageVersion:
+        description: 'NUGET PACKAGE VERSION'
+        required: true
+      Tag:
+        description: 'TAG VERSION'
+        required: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          ref: '${{ inputs.Tag }}'
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v1
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore dependencies
+        run: dotnet restore --disable-build-servers --force-evaluate -v n
+
+      - name: Build
+        run: dotnet build --configuration Release
+
+      - name: Run tests
+        run: dotnet test --configuration Release --no-restore
+
+      - name: Pack Extensions
+        run: dotnet pack src/Workflow.Engine.Extensions/Workflow.Engine.Extensions.csproj --configuration Release /p:PackageVersion=${{ inputs.PackageVersion }} --output ./nupkgs
+
+      - name: Publish Workflow.Engine.Extensions to NuGet
+        run: dotnet nuget push ./nupkgs/Workflow.Engine.*.nupkg --api-key ${{ secrets.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json
