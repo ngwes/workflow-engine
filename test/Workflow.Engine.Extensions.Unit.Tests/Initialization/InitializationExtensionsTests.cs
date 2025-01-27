@@ -1,6 +1,5 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
-using System.IO.Abstractions;
 using Workflow.Engine.ChaptersProvider;
 using Workflow.Engine.Compilation;
 using Workflow.Engine.Extensions.Initialization;
@@ -44,7 +43,6 @@ internal class InitializationExtensionsTests
         Should.NotThrow(() =>
         {
             _sut.AddFileScopedWorkflowEngine<TestContext>();
-            _sut.AddSingleton<IFileSystem, FileSystem>();
 
             var serviceProvider = _sut.BuildServiceProvider();
 
