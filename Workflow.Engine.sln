@@ -3,26 +3,28 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.12.35506.116
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Workflow.Engine", "src/Workflow.Engine/Workflow.Engine.csproj", "{3C101079-9FD1-4013-8B9C-B1E7EA82C38B}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Workflow.Engine", "src\Workflow.Engine\Workflow.Engine.csproj", "{3C101079-9FD1-4013-8B9C-B1E7EA82C38B}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{1E719EC8-2A1E-4D30-B430-C9C3864322E9}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "test", "test", "{538B949A-1E9B-46C9-9761-55ED6A8FD1F6}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Workflow.Engine.Unit.Tests", "test/Workflow.Engine.Unit.Tests/Workflow.Engine.Unit.Tests.csproj", "{83CDDB0D-1089-45B7-9509-EC79A879F0EA}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Workflow.Engine.Unit.Tests", "test\Workflow.Engine.Unit.Tests\Workflow.Engine.Unit.Tests.csproj", "{83CDDB0D-1089-45B7-9509-EC79A879F0EA}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Workflow.Engine.Infrastructure", "src/Workflow.Engine.Infrastructure/Workflow.Engine.Infrastructure.csproj", "{CEBFB95D-0B58-4538-8CC5-DD27A25356C6}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Workflow.Engine.Infrastructure", "src\Workflow.Engine.Infrastructure\Workflow.Engine.Infrastructure.csproj", "{CEBFB95D-0B58-4538-8CC5-DD27A25356C6}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Workflow.Engine.Infrastructure.Unit.Tests", "test/Workflow.Engine.Infrastructure.Unit.Tests/Workflow.Engine.Infrastructure.Unit.Tests.csproj", "{40DED72A-E34A-471E-B634-52AE801A27EF}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Workflow.Engine.Infrastructure.Unit.Tests", "test\Workflow.Engine.Infrastructure.Unit.Tests\Workflow.Engine.Infrastructure.Unit.Tests.csproj", "{40DED72A-E34A-471E-B634-52AE801A27EF}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution items", "Solution items", "{09159342-20FC-4EA5-906B-0EFCE02E7C81}"
 	ProjectSection(SolutionItems) = preProject
 		.gitignore = .gitignore
 	EndProjectSection
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Workflow.Engine.Integration.Tests", "test/Workflow.Engine.Integration.Tests/Workflow.Engine.Integration.Tests.csproj", "{CC539513-3B63-4EFE-B527-CEEA3017A3C6}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Workflow.Engine.Integration.Tests", "test\Workflow.Engine.Integration.Tests\Workflow.Engine.Integration.Tests.csproj", "{CC539513-3B63-4EFE-B527-CEEA3017A3C6}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Workflow.Engine.Extensions", "src/Workflow.Engine.Extensions/Workflow.Engine.Extensions.csproj", "{AE90F8CB-5BE5-4D39-90E2-036A34CD4C5E}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Workflow.Engine.Extensions", "src\Workflow.Engine.Extensions\Workflow.Engine.Extensions.csproj", "{AE90F8CB-5BE5-4D39-90E2-036A34CD4C5E}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Workflow.Engine.Extensions.Unit.Tests", "test\Workflow.Engine.Extensions.Unit.Tests\Workflow.Engine.Extensions.Unit.Tests.csproj", "{60D1EC52-8F2B-4DF2-B6D7-ABFFD5D794F9}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -54,6 +56,10 @@ Global
 		{AE90F8CB-5BE5-4D39-90E2-036A34CD4C5E}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{AE90F8CB-5BE5-4D39-90E2-036A34CD4C5E}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{AE90F8CB-5BE5-4D39-90E2-036A34CD4C5E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{60D1EC52-8F2B-4DF2-B6D7-ABFFD5D794F9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{60D1EC52-8F2B-4DF2-B6D7-ABFFD5D794F9}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{60D1EC52-8F2B-4DF2-B6D7-ABFFD5D794F9}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{60D1EC52-8F2B-4DF2-B6D7-ABFFD5D794F9}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -65,5 +71,6 @@ Global
 		{40DED72A-E34A-471E-B634-52AE801A27EF} = {538B949A-1E9B-46C9-9761-55ED6A8FD1F6}
 		{CC539513-3B63-4EFE-B527-CEEA3017A3C6} = {538B949A-1E9B-46C9-9761-55ED6A8FD1F6}
 		{AE90F8CB-5BE5-4D39-90E2-036A34CD4C5E} = {1E719EC8-2A1E-4D30-B430-C9C3864322E9}
+		{60D1EC52-8F2B-4DF2-B6D7-ABFFD5D794F9} = {538B949A-1E9B-46C9-9761-55ED6A8FD1F6}
 	EndGlobalSection
 EndGlobal
