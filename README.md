@@ -1,15 +1,15 @@
 # Workflow.Engine
 
-A small .NET 8 library that **compiles C# workflow steps at runtime and runs them as a functional pipeline**.
+A small .NET 10 library that **compiles C# workflow steps at runtime and runs them as a functional pipeline**.
 
 You write each step (a *chapter*) as a plain C# class in a `.cs` file. You list the chapters to run, in order, in a JSON *plot* file. At runtime the engine:
 
 1. loads the source files,
 2. compiles them in memory with Roslyn,
 3. instantiates the chapters,
-4. runs the ones named in the plot, in plot order, over a shared context object.
+4. runs the ones named in the plot, in plot order, passing the context returned by each chapter to the next.
 
-Errors are values, not exceptions: every run returns `Either<Error, T>` (from [TinyFp](https://www.nuget.org/packages/tiny-fp)). The steps are chained with [PipelineFp](https://www.nuget.org/packages/pipeline-fp).
+Errors are values, not exceptions: every run returns `Either<Error, T>` (from [TinyFp](https://www.nuget.org/packages/tiny-fp)), and `Run` never throws.
 
 This lets you change a workflow (add, remove or reorder steps, or edit their logic) by editing files, with no redeploy.
 
@@ -27,13 +27,13 @@ dotnet add package Workflow.Engine.Infrastructure
 dotnet add package Workflow.Engine.Extensions
 ```
 
-All packages target `net8.0`.
+All packages target `net10.0`.
 
 ## Concepts
 
 | Term | Meaning |
 |---|---|
-| **Context** (`T`) | A user-defined class with a public parameterless constructor (`where T : new()`). The runner creates one with `new T()` per run and passes it through every chapter. |
+| **Context** (`T`) | A user-defined class or struct with a public parameterless constructor (`where T : new()`). The runner creates one with `new T()` per run, passes it to the first chapter, and passes each chapter's returned value to the next. |
 | **Chapter** | A class implementing `IChapter<T>`, which has one method: `Task<Either<Error, T>> Forward(T context)`. |
 | **Built-in chapter** | A chapter compiled into your application and passed to the runner as an instance. |
 | **Compiled chapter** | A chapter whose source is loaded from a file and compiled at runtime. |
@@ -138,32 +138,43 @@ Runner.Run
      1. ISourceCodeProvider.Get(paths)   → C# source strings
      2. IPlotProvider.Get(plotPath)      → Plot
      3. ICompiler.Compile(sources, refs) → in-memory Assembly
-     4. exported IChapter<T> types → instances
-        ∪ built-in chapters
-        → keep only names in the plot → order by plot position
- └─ Pipeline<T>.Given(new T()).Flow(chapters, onError: ErrorChapter, onException: ExceptionChapter)
+     4. exported IChapter<T> types named in the plot → instances
+        ∪ built-in chapters named in the plot
+        → one entry per plot position         → LoadedChapters<T>
+ └─ context = new T()
+    for each chapter: context = await chapter.Forward(context)   (stops at the first Left)
+ └─ LoadedChapters<T>.Dispose()
 ```
+
+`IChaptersProvider<T>.Get` returns a disposable `LoadedChapters<T>`. The runner disposes it at the end of every run. If you call `Get` yourself, dispose the result.
 
 Selection rules:
 
 - Chapters are matched against the plot by `GetType().Name`.
+- Each plot entry runs at its position. A name that appears more than once in the plot runs once per position, using the same instance.
 - A name in the plot that matches no compiled or built-in chapter is **silently skipped**.
-- Compiled or built-in chapters that are not named in the plot never run.
+- Only the compiled chapters named in the plot are instantiated. Compiled or built-in chapters that are not named in the plot never run.
+- If two or more chapters (compiled or built-in) share a name that is in the plot, the run fails with `error-ambiguous-chapter`. The same built-in instance passed twice counts once.
 - Compiled and built-in chapters mix freely. Only the plot order counts.
+- `null` built-in chapters and `null` plot entries are ignored.
 
 ## Error handling
 
 | Situation | Result |
 |---|---|
 | Plot file missing | `Left`, code `error-plot-file-not-found` |
-| Source file missing | `Left`, code `error-source-code-file-not-found` |
+| Source file missing, or a `null` source path | `Left`, code `error-source-code-file-not-found` |
+| `externalTypes` contains `null` | `Left`, code `error-invalid-reference` |
 | Compilation fails | `Left`, code `error-compile-rules`. `Message` holds one of the compiler errors. |
-| A chapter returns `Left(error)` | `Left(error)`, with `Context` set to the context instance created for the run (overwriting any `Context` the chapter set) |
-| A chapter throws | `Left`, code `error-exception`, with the exception's `Message` and `StackTrace`, and `Context` set to the context instance created for the run |
+| Two or more chapters share a name in the plot | `Left`, code `error-ambiguous-chapter`. `Message` lists their full type names. |
+| A compiled chapter cannot be instantiated (e.g. its constructor throws) | `Left`, code `error-chapter-instantiation`. `Message` holds the type name and the reason. |
+| A chapter returns `Left(error)` | `Left(error)`. If the chapter did not set `Context`, it is set to the context the chapter received. |
+| A chapter throws | `Left`, code `error-exception`, with the exception's `Message` and `StackTrace`, and `Context` set to the context the chapter received |
+| Any other exception (e.g. in a provider or in the context constructor) | `Left`, code `error-exception`, with the exception's `Message` and `StackTrace` |
 
 The error codes are exposed as constants in `Workflow.Engine.Constants.Errors`.
 
-> The `Context` attached to an error is the instance passed to the first chapter. It reflects the state at the point of failure only if chapters mutate that instance in place, rather than returning a new one.
+> The `Context` attached to a chapter error is the latest context: the value returned by the last chapter that succeeded (or the new `T()` if the first chapter fails). This holds for structs and immutable contexts too.
 
 ## Introductions and epilogues (enrichment)
 
@@ -193,7 +204,10 @@ How enrichment behaves:
 - The execution order for each chapter is `LogStart → CheckQuota → chapter → LogEnd`.
 - If an introduction returns `Left`, the chapter does not run.
 - An epilogue runs only if the chapter succeeded.
-- The decorators pass on the **original** context instance, not the value returned by the previous step. State should therefore flow by mutating the context, which must be a reference type.
+- Each step receives the value returned by the previous step (introduction → chapter → epilogue), so structs and immutable contexts work.
+- An error raised inside the chain gets the latest context, as described in [Error handling](#error-handling): the value the failing step received, unless the step set its own `Context`. An exception becomes `error-exception`.
+- `IntroductionsProvider` and `EpiloguesProvider` are called once per `Enrich` call (once per run with `ChaptersProviderEnricher`), not once per chapter. A `null` provider counts as an empty list, and `null` entries in the lists are ignored.
+- If enrichment fails, the run returns `Left` and the loaded chapters are disposed.
 - The DI helpers do not register enrichment, so you wire it yourself as shown above.
 
 ## Dependency injection
@@ -233,7 +247,7 @@ Compiled chapters can use these assemblies out of the box:
 - the BCL core (`System.Runtime`, `netstandard`, `System.Collections`, LINQ, `System.Linq.Expressions`, `System.ComponentModel.TypeConverter`, `System.ObjectModel`)
 - `System.Console`
 - `System.Text.Json`
-- TinyFp, PipelineFp and `Workflow.Engine`
+- TinyFp and `Workflow.Engine`
 
 Every other assembly must be brought in by passing one of its types in `externalTypes`. Every call to `Run` recompiles the sources and loads a new assembly with `Assembly.Load(byte[])`, which cannot be unloaded. Keep this in mind for long-running processes that run workflows often.
 
