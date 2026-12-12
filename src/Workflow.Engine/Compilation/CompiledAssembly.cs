@@ -10,7 +10,8 @@ public sealed class CompiledAssembly : IDisposable
 {
     private AssemblyLoadContext? _loadContext;
 
-    internal CompiledAssembly(Assembly assembly, AssemblyLoadContext loadContext)
+    // loadContext is the context to unload on Dispose; a non-collectible one is never unloaded.
+    public CompiledAssembly(Assembly assembly, AssemblyLoadContext? loadContext = null)
     {
         Assembly = assembly;
         _loadContext = loadContext;
@@ -22,7 +23,10 @@ public sealed class CompiledAssembly : IDisposable
     {
         try
         {
-            Interlocked.Exchange(ref _loadContext, null)?.Unload();
+            if (Interlocked.Exchange(ref _loadContext, null) is { IsCollectible: true } loadContext)
+            {
+                loadContext.Unload();
+            }
         }
         catch
         {
