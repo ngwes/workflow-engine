@@ -5,5 +5,5 @@ namespace Workflow.Engine.Constants;
 internal static class Compilation
 {
     public static readonly CSharpParseOptions DefaultOptions
-        = CSharpParseOptions.Default.WithLanguageVersion(LanguageVersion.CSharp12);
+        = CSharpParseOptions.Default.WithLanguageVersion(LanguageVersion.CSharp14);
 }

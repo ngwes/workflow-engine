@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Abstractions.TestingHelpers;
+using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using TinyFp;
@@ -583,6 +584,54 @@ internal class RunnerTests
         owner.Disposed.ShouldBeTrue();
     }
 
+    [Test]
+    public async Task Run_WhenUnloadThrows_ReturnsChapterResult()
+    {
+        var sut = new Runner<ExecutionContext>(
+            new StubChaptersProvider<ExecutionContext>(
+                Either<Error, LoadedChapters<ExecutionContext>>.Right(
+                    new LoadedChapters<ExecutionContext>([new ReplacingChapter()], new ThrowingDisposable()))));
+
+        var result = await sut.Run("plot.json", [typeof(ExecutionContext)]);
+
+        result.IsRight.ShouldBeTrue();
+        result.Unwrap().ExecutionMemory["Replaced"].ShouldBe("yes");
+    }
+
+    [Test]
+    public async Task Run_ParallelRuns_AllSucceedIndependently()
+    {
+        var chapterToCompile =
+           """
+           using System.Threading.Tasks;
+           using TinyFp;
+           using TinyFp.Extensions;
+           using Workflow.Engine.Chapters;
+           using Workflow.Engine.Models;
+           using Workflow.Engine.Integration.Tests.Run;
+
+           namespace Workflow.Engine.Infrastructure.Unit.Tests.Stubs;
+
+           public class CompiledChapter : IChapter<ExecutionContext>
+           {
+               public Task<Either<Error, ExecutionContext>> Forward(ExecutionContext context)
+               {
+                   return Either<Error, ExecutionContext>.Right(context.Tee(_ => _.AddMemory("Compiled", "CompiledChapterValue"))).AsTask();
+               }
+           }
+           """;
+
+        var chapterPath = Path.Combine("root", "chapters", "compiledChapter.cs");
+        _fileSystem.AddDirectory(Path.Combine("root", "chapters"));
+        _fileSystem.AddFile(chapterPath, new MockFileData(chapterToCompile));
+        var plotPath = AddPlot("CompiledChapter");
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 20)
+                                                   .Select(_ => Task.Run(() => _sut.Run(plotPath, [typeof(ExecutionContext)], chapterPath))));
+
+        results.ShouldAllBe(r => r.IsRight && r.Unwrap().ExecutionMemory.ContainsKey("Compiled"));
+    }
+
     private string AddPlot(params string[] chapterNames)
     {
         var plotPath = Path.Combine("root", "plot", "plot.json");
@@ -616,6 +665,11 @@ internal class RunnerTests
         public bool Disposed { get; private set; }
 
         public void Dispose() => Disposed = true;
+    }
+
+    private sealed class ThrowingDisposable : IDisposable
+    {
+        public void Dispose() => throw new InvalidOperationException("unload boom");
     }
 
     private sealed class ThrowingConstructorContext
