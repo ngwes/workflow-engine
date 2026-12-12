@@ -5,6 +5,7 @@ using System.IO.Abstractions.TestingHelpers;
 using System.Threading.Tasks;
 using TinyFp;
 using TinyFp.Extensions;
+using Workflow.Engine.Chapters;
 using Workflow.Engine.ChaptersProvider;
 using Workflow.Engine.Compilation;
 using Workflow.Engine.Enrichment;
@@ -116,5 +117,34 @@ internal class ChaptersProviderEnricherTests
                                          .AddMemory("Compiled", "CompiledChapterValue")
                                          .AddMemory("FirstEpilogue", "FirstEpilogueValue")
                                          .AddMemory("SecondEpilogue", "SecondEpilogueValue"));
+    }
+
+    [Test]
+    public async Task Get_WhenIntroductionsProviderThrows_ReturnsExceptionError()
+    {
+        var inner = new StubChaptersProvider(new LoadedChapters<ExecutionContext>([new NoOpChapter()]));
+        var enricher = new ChaptersEnricher<ExecutionContext>(() => throw new InvalidOperationException("introductions-boom"), Epilogues);
+        var sut = new ChaptersProviderEnricher<ExecutionContext>(inner, enricher);
+
+        var result = await sut.Get("plot.json", [], []);
+
+        result.IsLeft.ShouldBeTrue();
+        result.UnwrapLeft().Code.ShouldBe("error-exception");
+    }
+
+    private sealed class StubChaptersProvider(LoadedChapters<ExecutionContext> chapters) : IChaptersProvider<ExecutionContext>
+    {
+        public Task<Either<Error, LoadedChapters<ExecutionContext>>> Get(
+            string plotPath,
+            IChapter<ExecutionContext>[] builtInChapters,
+            Type[] externalTypes,
+            params string[] sourceCodePaths)
+            => Either<Error, LoadedChapters<ExecutionContext>>.Right(chapters).AsTask();
+    }
+
+    private sealed class NoOpChapter : IChapter<ExecutionContext>
+    {
+        public Task<Either<Error, ExecutionContext>> Forward(ExecutionContext context)
+            => Either<Error, ExecutionContext>.Right(context).AsTask();
     }
 }

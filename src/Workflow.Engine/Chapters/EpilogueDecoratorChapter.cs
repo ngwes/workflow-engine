@@ -10,5 +10,5 @@ internal class EpilogueDecoratorChapter<T>(IChapter<T> decorated,
 {
     public Task<Either<Error, T>> Forward(T context)
         => decorated.Forward(context)
-        .BindAsync(_ => epilogue(context));
+        .BindAsync(epilogue);
 }

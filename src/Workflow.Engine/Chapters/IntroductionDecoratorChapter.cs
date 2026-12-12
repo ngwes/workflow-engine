@@ -11,5 +11,5 @@ internal class IntroductionDecoratorChapter<T>(
 {
     public Task<Either<Error, T>> Forward(T context)
         => introduction(context)
-        .BindAsync(_ => decorated.Forward(context));
+        .BindAsync(decorated.Forward);
 }

@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using TinyFp;
 using Workflow.Engine.Chapters;
 using Workflow.Engine.Enrichment;
+using Workflow.Engine.Extensions;
 using Workflow.Engine.Models;
 
 namespace Workflow.Engine.ChaptersProvider;
@@ -16,9 +17,9 @@ public class ChaptersProviderEnricher<T>(
         IChapter<T>[] builtInChapters,
         Type[] externalTypes,
         params string[] sourceCodePaths)
-        => chaptersProvider.Get(plotPath,
-                                builtInChapters,
-                                externalTypes,
-                                sourceCodePaths)
-        .MapAsync(set => new LoadedChapters<T>(chaptersEnricher.Enrich(set.Chapters), owner: set));
+        => SafeExecution.TryAsync(() => chaptersProvider.Get(plotPath,
+                                                             builtInChapters,
+                                                             externalTypes,
+                                                             sourceCodePaths)
+        .MapAsync(set => new LoadedChapters<T>(chaptersEnricher.Enrich(set.Chapters), owner: set)));
 }

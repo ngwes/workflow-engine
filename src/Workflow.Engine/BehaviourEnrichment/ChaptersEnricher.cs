@@ -2,7 +2,6 @@
 using System.Linq;
 using System.Threading.Tasks;
 using TinyFp;
-using TinyFp.Extensions;
 using Workflow.Engine.Chapters;
 using Workflow.Engine.Models;
 
@@ -19,22 +18,21 @@ public class ChaptersEnricher<T>(
 {
     public IChapter<T>[] Enrich(
         IChapter<T>[] chapters)
-        => chapters
-        .Select(chapter => introductionProvider()
-                            .Map(introductions => introductions
-                                                    .Reverse()
-                                                    .Skip(1)
-                                                    .Fold(new IntroductionDecoratorChapter<T>(chapter, introductions
-                                                                                                        .Reverse()
-                                                                                                        .FirstOrDefault()),
-                                                                                             (s, c) => new IntroductionDecoratorChapter<T>(s, c))))
-        .Select(chapter => epiloguesProvider()
-                            .Map(epilogues => epilogues
-                                                .Skip(1)
-                                                .Fold(new EpilogueDecoratorChapter<T>(chapter, epilogues
-                                                                                                .FirstOrDefault()),
-                                                                                     (s, c) => new EpilogueDecoratorChapter<T>(s, c))))
-        .ToArray();
+    {
+        var introductions = (introductionProvider?.Invoke() ?? [])
+            .Where(introduction => introduction is not null)
+            .Reverse()
+            .ToArray();
+        var epilogues = (epiloguesProvider?.Invoke() ?? [])
+            .Where(epilogue => epilogue is not null)
+            .ToArray();
+
+        return chapters
+            .Select(chapter => epilogues.Aggregate(
+                introductions.Aggregate(chapter, (decorated, introduction) => new IntroductionDecoratorChapter<T>(decorated, introduction)),
+                (decorated, epilogue) => new EpilogueDecoratorChapter<T>(decorated, epilogue)))
+            .ToArray();
+    }
 }
 
 public delegate Func<T, Task<Either<Error, T>>>[] IntroductionsProvider<T>();
