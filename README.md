@@ -93,6 +93,8 @@ A compiled chapter must meet these rules:
 
 ### 4. Register and run
 
+`ServiceCollection` and `BuildServiceProvider` come from the `Microsoft.Extensions.DependencyInjection` package (the Generic Host already includes it). The sample assumes implicit usings for `System`.
+
 ```csharp
 using Microsoft.Extensions.DependencyInjection;
 using Workflow.Engine.Extensions.Initialization;
@@ -172,9 +174,9 @@ Selection rules:
 | A chapter throws | `Left`, code `error-exception`, with the exception's `Message` and `StackTrace`, and `Context` set to the context the chapter received |
 | Any other exception (e.g. in a provider or in the context constructor) | `Left`, code `error-exception`, with the exception's `Message` and `StackTrace` |
 
-The error codes are exposed as constants in `Workflow.Engine.Constants.Errors`.
+The errors are exposed as static `Error` values in `Workflow.Engine.Constants.Errors`. Compare codes like this: `error.Code == Errors.AmbiguousChapterError.Code`.
 
-> The `Context` attached to a chapter error is the latest context: the value returned by the last chapter that succeeded (or the new `T()` if the first chapter fails). This holds for structs and immutable contexts too.
+> The `Context` attached to a chapter error is the latest context: the value returned by the last chapter that succeeded (or the new `T()` if the first chapter fails). With enrichment, it is the value the failing introduction, chapter or epilogue received (see [Introductions and epilogues](#introductions-and-epilogues-enrichment)). This holds for structs and immutable contexts too.
 
 ## Introductions and epilogues (enrichment)
 
@@ -185,7 +187,9 @@ You can wrap **every** chapter with cross-cutting steps, such as logging, auditi
 
 ```csharp
 using Workflow.Engine.ChaptersProvider;
+using Workflow.Engine.Compilation;
 using Workflow.Engine.Enrichment;
+using Workflow.Engine.Run;
 
 IntroductionsProvider<OrderContext> intros = () => [LogStart, CheckQuota];
 EpiloguesProvider<OrderContext> epilogues  = () => [LogEnd];
@@ -219,7 +223,7 @@ Namespace: `Workflow.Engine.Extensions.Initialization`. Every registration is a 
 | `AddWorkflowEngine<T>()` | `ICompiler`, `IFileSystem` (real file system), `IChaptersProvider<T>` and `IRunner<T>`. You must register an `IPlotProvider` and an `ISourceCodeProvider` yourself. |
 | `AddFileScopedWorkflowEngine<T>()` | The engine, plus `FilePlotProvider` and `FileSourceCodeProvider` |
 | `AddCustomScopedWorkflowEngine<T>(plotProvider, sourceCodeProvider)` | The engine, plus your provider instances |
-| `AddFilePlotProvider()` / `AddFileSourceCodeProvider()` | The file-based providers only |
+| `AddFilePlotProvider()` / `AddFileSourceCodeProvider()` | The file-based providers only. They need an `IFileSystem`, which `AddWorkflowEngine<T>()` registers. |
 | `AddCustomPlotProvider(p)` / `AddCustomSourceCodeProvider(s)` | Your provider instances only |
 
 ## Custom providers
@@ -278,4 +282,4 @@ The version to publish lives in `tag.version`. There are three GitHub Actions wo
 - `publish-nuget-on-demand.yml` is started manually. It republishes the core and infrastructure packages from a given tag with a given version.
 - `publish-extensions-on-demand.yml` is started manually. It publishes `Workflow.Engine.Extensions` from a given tag with a given version.
 
-The workflows need these secrets: `NUGET_API_KEY`, `REPO_ACCESS_USER` and `REPO_ACCESS_TOKEN`.
+All three workflows need the `NUGET_API_KEY` secret. `nuget-publish.yml` also needs `REPO_ACCESS_USER` and `REPO_ACCESS_TOKEN` to push the tag.
