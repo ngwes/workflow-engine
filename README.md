@@ -93,7 +93,7 @@ A compiled chapter must meet these rules:
 
 ### 4. Register and run
 
-`ServiceCollection` and `BuildServiceProvider` come from the `Microsoft.Extensions.DependencyInjection` package (the Generic Host already includes it). The sample assumes implicit usings for `System`.
+`ServiceCollection` and `BuildServiceProvider` come from the `Microsoft.Extensions.DependencyInjection` package (the Generic Host already includes it). The samples assume implicit usings (`System`, `System.Collections.Generic`, ...).
 
 ```csharp
 using Microsoft.Extensions.DependencyInjection;
@@ -179,7 +179,7 @@ Selection rules:
 | A chapter throws | `Left`, code `error-exception`, with the exception's `Message` and `StackTrace`, and `Context` set to the context the chapter received |
 | Any other exception (e.g. in a provider or in the context constructor) | `Left`, code `error-exception`, with the exception's `Message` and `StackTrace`. If it comes from a file provider, `Context` is the file path. |
 
-The errors of the file providers (`FilePlotProvider`, `FileSourceCodeProvider`) name the file: `Message` is `"<what>: <path>"` (for example `Plot file is invalid: plot.json`) and `Context` is the path.
+The not-found, invalid and unreadable errors of the file providers (`FilePlotProvider`, `FileSourceCodeProvider`) name the file: `Message` is `"<what>: <path>"` (for example `Plot file is invalid: plot.json`) and `Context` is the path. Any other exception from a file provider keeps the exception's own `Message`, with `Context` set to the path.
 
 The errors are exposed as static `Error` values in `Workflow.Engine.Constants.Errors`. Compare codes like this: `error.Code == Errors.AmbiguousChapterError.Code`.
 
@@ -227,7 +227,7 @@ How enrichment behaves:
 
 Namespace: `Workflow.Engine.Extensions.Initialization` (class `InitializationExtensions`). Every registration is a **singleton**.
 
-The helpers do not override what is already registered: `ICompiler`, `IFileSystem`, `IChaptersProvider<T>`, `IRunner<T>` and the file providers are added only if their service type is not registered yet. So you can register your own `IFileSystem` (or compiler) first, and you can register several context types. `AddCustomPlotProvider` and `AddCustomSourceCodeProvider` replace any existing `IPlotProvider` / `ISourceCodeProvider` registration, so your providers win whatever the order of the calls.
+The helpers do not override what is already registered: `ICompiler`, `IFileSystem`, `IChaptersProvider<T>` and `IRunner<T>` are added only if they are not registered yet, and the file providers only if no `IPlotProvider` / `ISourceCodeProvider` is registered yet. So you can register your own `IFileSystem` (or compiler) first, and you can register several context types. `AddCustomPlotProvider` and `AddCustomSourceCodeProvider` replace any existing `IPlotProvider` / `ISourceCodeProvider` registration, so your providers win whatever the order of the calls.
 
 | Method | Registers |
 |---|---|
@@ -297,7 +297,7 @@ dotnet test --configuration Release
 
 The repository contains these test projects:
 
-- `test/Workflow.Engine.Unit.Tests`: the compiler and the enricher
+- `test/Workflow.Engine.Unit.Tests`: the compiler (metadata references, load context, compiled assembly) and the enricher
 - `test/Workflow.Engine.Integration.Tests`: the runner and the chapters provider, end-to-end over a `MockFileSystem`
 - `test/Workflow.Engine.Infrastructure.Unit.Tests`
 - `test/Workflow.Engine.Extensions.Unit.Tests`
