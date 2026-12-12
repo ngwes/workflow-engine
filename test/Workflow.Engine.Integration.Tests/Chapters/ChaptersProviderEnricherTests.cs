@@ -1,5 +1,4 @@
-﻿using PipelineFp.Pipelines;
-using Shouldly;
+﻿using Shouldly;
 using System;
 using System.IO;
 using System.IO.Abstractions.TestingHelpers;
@@ -13,6 +12,7 @@ using Workflow.Engine.Infrastructure.PlotProviders;
 using Workflow.Engine.Infrastructure.SourceCodeProviders;
 using Workflow.Engine.Integration.Tests.Run;
 using Workflow.Engine.Models;
+using Workflow.Engine.TestSupport;
 
 namespace Workflow.Engine.Integration.Tests.Chapters;
 
@@ -106,9 +106,7 @@ internal class ChaptersProviderEnricherTests
 
         var chapters = result.Unwrap();
 
-        var pipelineResult = await Pipeline<ExecutionContext>
-           .Given(new ExecutionContext())
-           .Flow(chapters);
+        var pipelineResult = await ChapterSequence.Run(new ExecutionContext(), chapters);
 
         pipelineResult.IsRight.ShouldBeTrue();
 

@@ -28,6 +28,10 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<Compile Include="..\Shared\ChapterSequence.cs" Link="TestSupport\ChapterSequence.cs" />
+	</ItemGroup>
+
+	<ItemGroup>
 		<ProjectReference Include="..\..\src\Workflow.Engine.Infrastructure\Workflow.Engine.Infrastructure.csproj" />
 		<ProjectReference Include="..\..\src\Workflow.Engine\Workflow.Engine.csproj" />
 	</ItemGroup>

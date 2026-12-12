@@ -1,13 +1,12 @@
 ﻿using Microsoft.CodeAnalysis;
-using PipelineFp.Pipelines;
-using PipelineFp.Steps;
 using Shouldly;
 using System;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using Workflow.Engine.Chapters;
 using Workflow.Engine.Compilation;
-using Workflow.Engine.Models;
+using Workflow.Engine.TestSupport;
 
 namespace Workflow.Engine.Unit.Tests.Compilation;
 
@@ -32,14 +31,12 @@ internal class CompilerTests
         resultAssembly.IsRight.ShouldBeTrue();
 
         var steps = resultAssembly.Unwrap().ExportedTypes
-                .Where(x => typeof(IAsyncStep<Error, ExecutionContext>).IsAssignableFrom(x) && !x.IsInterface && !x.IsAbstract)
+                .Where(x => typeof(IChapter<ExecutionContext>).IsAssignableFrom(x) && !x.IsInterface && !x.IsAbstract)
                 .Select(Activator.CreateInstance)
-                .Cast<IAsyncStep<Error, ExecutionContext>>()
+                .Cast<IChapter<ExecutionContext>>()
                 .ToList();
 
-        var pipelineResult = await Pipeline<ExecutionContext>
-            .Given(new ExecutionContext())
-            .Flow(steps);
+        var pipelineResult = await ChapterSequence.Run(new ExecutionContext(), steps);
 
         pipelineResult.IsRight.ShouldBeTrue();
 

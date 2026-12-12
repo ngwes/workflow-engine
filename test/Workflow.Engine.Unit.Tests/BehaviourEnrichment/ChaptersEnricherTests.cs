@@ -1,11 +1,11 @@
-﻿using PipelineFp.Pipelines;
-using Shouldly;
+﻿using Shouldly;
 using System;
 using System.Threading.Tasks;
 using TinyFp;
 using TinyFp.Extensions;
 using Workflow.Engine.Enrichment;
 using Workflow.Engine.Models;
+using Workflow.Engine.TestSupport;
 using Workflow.Engine.Unit.Tests.Compilation;
 
 namespace Workflow.Engine.Unit.Tests.BehaviourEnrichment;
@@ -48,9 +48,7 @@ internal class ChaptersEnricherTests
     {
         var decoratedChapters = _sut.Enrich([new FirstBuiltInChapter(), new SecondBuiltInChapter()]);
 
-        var pipelineResult = await Pipeline<ExecutionContext>
-            .Given(new ExecutionContext())
-            .Flow(decoratedChapters);
+        var pipelineResult = await ChapterSequence.Run(new ExecutionContext(), decoratedChapters);
 
         pipelineResult.IsRight.ShouldBeTrue();
 

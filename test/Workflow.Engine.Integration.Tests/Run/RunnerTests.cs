@@ -1,12 +1,17 @@
 ﻿using Shouldly;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Abstractions.TestingHelpers;
+using System.Text.Json;
 using System.Threading.Tasks;
+using TinyFp;
+using Workflow.Engine.Chapters;
 using Workflow.Engine.ChaptersProvider;
 using Workflow.Engine.Compilation;
 using Workflow.Engine.Infrastructure.PlotProviders;
 using Workflow.Engine.Infrastructure.SourceCodeProviders;
+using Workflow.Engine.Integration.Tests.Run.Chapters;
 using Workflow.Engine.Models;
 using Workflow.Engine.Run;
 
@@ -361,5 +366,94 @@ internal class RunnerTests
                     "CompiledChapterValue plus BuiltInValue"
                 }
             });
+    }
+
+    [Test]
+    public async Task Run_WhenChapterReturnsNewInstance_AndNextFails_ErrorContextIsLatestContext()
+    {
+        var plotPath = AddPlot("ReplacingChapter", "ErrorCausingChapter");
+
+        var result = await _sut.Run(plotPath, [new ReplacingChapter(), new ErrorCausingChapter()], [typeof(ExecutionContext)]);
+
+        result.IsLeft.ShouldBeTrue();
+        ((ExecutionContext)result.UnwrapLeft().Context).ExecutionMemory["Replaced"].ShouldBe("yes");
+    }
+
+    [Test]
+    public async Task Run_WhenChapterReturnsNewInstance_AndNextThrows_ErrorContextIsLatestContext()
+    {
+        var plotPath = AddPlot("ReplacingChapter", "ExceptionCausingChapter");
+
+        var result = await _sut.Run(plotPath, [new ReplacingChapter(), new ExceptionCausingChapter()], [typeof(ExecutionContext)]);
+
+        result.IsLeft.ShouldBeTrue();
+        result.UnwrapLeft().Code.ShouldBe("error-exception");
+        ((ExecutionContext)result.UnwrapLeft().Context).ExecutionMemory.Keys.ShouldContain("Replaced");
+    }
+
+    [Test]
+    public async Task Run_WhenChapterErrorAlreadyHasContext_KeepsIt()
+    {
+        var plotPath = AddPlot("ContextErrorChapter");
+
+        var result = await _sut.Run(plotPath, [new ContextErrorChapter()], [typeof(ExecutionContext)]);
+
+        result.IsLeft.ShouldBeTrue();
+        result.UnwrapLeft().Context.ShouldBe("payload");
+    }
+
+    [Test]
+    public async Task Run_WhenChapterFails_SubsequentChaptersDoNotRun()
+    {
+        var plotPath = AddPlot("ErrorCausingChapter", "AfterErrorChapter");
+
+        var result = await _sut.Run(plotPath, [new ErrorCausingChapter(), new AfterErrorChapter()], [typeof(ExecutionContext)]);
+
+        result.IsLeft.ShouldBeTrue();
+        ((ExecutionContext)result.UnwrapLeft().Context).ExecutionMemory.Keys.ShouldNotContain("After");
+    }
+
+    [Test]
+    public async Task Run_WhenContextIsStruct_StateFlowsBetweenChapters()
+    {
+        var plotPath = AddPlot("IncrementChapter", "IncrementChapterTwo", "FailingCounterChapter");
+        var sut = new Runner<CounterStruct>(new ChaptersProvider<CounterStruct>(_plotProvider, _sourceCodeProvider, _compiler));
+
+        var result = await sut.Run(plotPath,
+                                   [new IncrementChapter(), new IncrementChapterTwo(), new FailingCounterChapter()],
+                                   [typeof(CounterStruct)]);
+
+        result.IsLeft.ShouldBeTrue();
+        ((CounterStruct)result.UnwrapLeft().Context).N.ShouldBe(2);
+    }
+
+    [Test]
+    public async Task Run_WhenChaptersProviderThrows_ReturnsExceptionError()
+    {
+        var sut = new Runner<ExecutionContext>(new ThrowingChaptersProvider());
+
+        var result = await sut.Run("plot.json", [typeof(ExecutionContext)]);
+
+        result.IsLeft.ShouldBeTrue();
+        result.UnwrapLeft().Code.ShouldBe("error-exception");
+        result.UnwrapLeft().Message.ShouldBe("boom");
+    }
+
+    private string AddPlot(params string[] chapterNames)
+    {
+        var plotPath = Path.Combine("root", "plot", "plot.json");
+        _fileSystem.AddDirectory(Path.Combine("root", "plot"));
+        _fileSystem.AddFile(plotPath, new MockFileData(JsonSerializer.Serialize(chapterNames)));
+        return plotPath;
+    }
+
+    private sealed class ThrowingChaptersProvider : IChaptersProvider<ExecutionContext>
+    {
+        public Task<Either<Error, IChapter<ExecutionContext>[]>> Get(
+            string plotPath,
+            IChapter<ExecutionContext>[] builtInChapters,
+            Type[] externalTypes,
+            params string[] sourceCodePaths)
+            => throw new InvalidOperationException("boom");
     }
 }
