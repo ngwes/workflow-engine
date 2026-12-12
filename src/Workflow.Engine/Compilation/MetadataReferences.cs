@@ -18,9 +18,13 @@ namespace Workflow.Engine.Compilation;
 
 internal static class MetadataReferences
 {
+    private static readonly Lazy<Assembly[]> DefaultAssemblyList = new(() => [.. LoadDefaultAssemblies().Distinct()]);
     private static readonly Lazy<Either<Error, MetadataReference[]>> DefaultReferences = new(LoadDefaults);
 
     internal static Either<Error, MetadataReference[]> Defaults => DefaultReferences.Value;
+
+    // The assemblies behind Defaults. Read it only once Defaults is Right.
+    internal static IReadOnlyList<Assembly> DefaultAssemblies => DefaultAssemblyList.Value;
 
     internal static unsafe Either<Error, MetadataReference> FromAssembly(Assembly assembly)
     {
@@ -85,7 +89,7 @@ internal static class MetadataReferences
         {
             var references = new List<MetadataReference>();
 
-            foreach (var assembly in DefaultAssemblies().Distinct())
+            foreach (var assembly in DefaultAssemblies)
             {
                 var reference = FromAssembly(assembly);
 
@@ -105,7 +109,7 @@ internal static class MetadataReferences
         }
     }
 
-    private static IEnumerable<Assembly> DefaultAssemblies()
+    private static IEnumerable<Assembly> LoadDefaultAssemblies()
         => [
             typeof(object).Assembly,
             typeof(Enumerable).Assembly,

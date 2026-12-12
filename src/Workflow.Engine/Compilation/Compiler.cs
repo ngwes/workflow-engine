@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Runtime.Loader;
 using TinyFp;
 using Workflow.Engine.Chapters;
@@ -89,7 +90,7 @@ public class Compiler : ICompiler
     // A context that fails to load the assembly is unloaded at once, so nothing survives the call.
     private static CompiledAssembly Load(Stream peStream, Type[] externalTypes)
     {
-        var loadContext = new ChaptersLoadContext(Parents(externalTypes));
+        var loadContext = new ChaptersLoadContext(ReferencedAssemblies(externalTypes), Parents(externalTypes));
 
         try
         {
@@ -101,6 +102,10 @@ public class Compiler : ICompiler
             throw;
         }
     }
+
+    // Exactly the assemblies the compilation referenced: the defaults, then each external type's assembly.
+    private static IEnumerable<Assembly> ReferencedAssemblies(Type[] externalTypes)
+        => MetadataReferences.DefaultAssemblies.Concat(externalTypes.Select(type => type.Assembly));
 
     private static AssemblyLoadContext[] Parents(Type[] externalTypes)
         => [.. externalTypes.Select(type => type.Assembly)

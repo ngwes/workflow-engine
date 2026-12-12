@@ -1,4 +1,6 @@
-﻿using Shouldly;
+﻿using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Shouldly;
 using System;
 using System.IO;
 using System.Linq;
@@ -142,6 +144,36 @@ internal class CompilerTests
     }
 
     [Test]
+    public void Compile_WhenDefaultContextHasAnotherVersionOfAReferencedLibrary_ChapterBindsToTheCompiledAgainstCopy()
+    {
+        var sharedName = $"CompilerTests.SharedLib.{Guid.NewGuid():N}";
+        var sharedV1 = CompileLibrary(sharedName, "1.0.0.0", "namespace SharedLib; public class Foo { public int V => 1; }");
+        var sharedV2 = CompileLibrary(sharedName, "2.0.0.0", "namespace SharedLib; public class Foo { public int W => 2; }");
+        var pluginContextLibrary = CompileLibrary($"CompilerTests.PluginCtx.{Guid.NewGuid():N}", "1.0.0.0",
+            "namespace PluginCtx; public class PCtx { public SharedLib.Foo Foo = new(); }",
+            MetadataReference.CreateFromImage(sharedV2));
+
+        // The host (Default) has its own v1 of the library; the plugin context has v2 and the context type.
+        AssemblyLoadContext.Default.LoadFromStream(new MemoryStream(sharedV1));
+        var plugin = new AssemblyLoadContext("CompilerTests.Plugin", isCollectible: true);
+
+        try
+        {
+            var pluginShared = plugin.LoadFromStream(new MemoryStream(sharedV2));
+            var contextType = plugin.LoadFromStream(new MemoryStream(pluginContextLibrary)).GetType("PluginCtx.PCtx")!;
+
+            using var compiled = _sut.Compile(["public static class Chapter { public static int Read(PluginCtx.PCtx context) => context.Foo.W; }"],
+                                              [contextType, pluginShared.GetType("SharedLib.Foo")!]).Unwrap();
+
+            compiled.Assembly.GetType("Chapter")!.GetMethod("Read")!.Invoke(null, [Activator.CreateInstance(contextType)]).ShouldBe(2);
+        }
+        finally
+        {
+            plugin.Unload();
+        }
+    }
+
+    [Test]
     public void Compile_AfterDispose_LoadContextIsCollected()
     {
         var (weak, unloaded) = CompileAndDispose();
@@ -172,6 +204,22 @@ internal class CompilerTests
         compiled.Dispose();
 
         return (weak, unloaded);
+    }
+
+    private static byte[] CompileLibrary(string assemblyName, string version, string source, params MetadataReference[] references)
+    {
+        var compilation = CSharpCompilation.Create(
+            assemblyName,
+            [CSharpSyntaxTree.ParseText($"[assembly: System.Reflection.AssemblyVersion(\"{version}\")]{Environment.NewLine}{source}")],
+            [MetadataReference.CreateFromFile(typeof(object).Assembly.Location),
+             MetadataReference.CreateFromFile(Path.Combine(Path.GetDirectoryName(typeof(object).Assembly.Location)!, "System.Runtime.dll")),
+             .. references],
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+        using var stream = new MemoryStream();
+        compilation.Emit(stream).Success.ShouldBeTrue();
+
+        return stream.ToArray();
     }
 
     // A plugin host's context: it loads its own copy of Workflow.Engine and its dependencies by path (from the
