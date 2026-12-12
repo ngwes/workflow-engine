@@ -137,7 +137,27 @@ internal class InitializationExtensionsTests
         sp.GetRequiredService<ISourceCodeProvider>().ShouldBeSameAs(customSourceCode);
     }
 
+    [Test]
+    public void AddFileScopedWorkflowEngine_WhenPerContextServicesAlreadyRegistered_KeepsThem()
+    {
+        var customChaptersProvider = Substitute.For<IChaptersProvider<SubstitutableContext>>();
+        var customRunner = Substitute.For<IRunner<SubstitutableContext>>();
+        _sut.AddSingleton(customChaptersProvider);
+        _sut.AddSingleton(customRunner);
+
+        _sut.AddFileScopedWorkflowEngine<SubstitutableContext>();
+
+        _sut.Count(d => d.ServiceType == typeof(IChaptersProvider<SubstitutableContext>)).ShouldBe(1);
+        _sut.Count(d => d.ServiceType == typeof(IRunner<SubstitutableContext>)).ShouldBe(1);
+        var sp = _sut.BuildServiceProvider();
+        sp.GetRequiredService<IChaptersProvider<SubstitutableContext>>().ShouldBeSameAs(customChaptersProvider);
+        sp.GetRequiredService<IRunner<SubstitutableContext>>().ShouldBeSameAs(customRunner);
+    }
+
     private class TestContext { }
 
     private class OtherContext { }
 }
+
+// Public so that NSubstitute can proxy IChaptersProvider<T> and IRunner<T> closed over it.
+public class SubstitutableContext { }
