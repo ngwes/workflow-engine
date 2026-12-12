@@ -1,8 +1,10 @@
-﻿using PipelineFp.Steps;
+using System.Threading.Tasks;
+using TinyFp;
 using Workflow.Engine.Models;
 
 namespace Workflow.Engine.Chapters;
 
-public interface IChapter<T> : IAsyncStep<Error, T> where T : new();
-internal interface IExceptionChapter<T> : IOnExceptionAsyncStep<Error, T> where T : new();
-internal interface IErrorChapter<T> : IOnErrorAsyncStep<Error, T> where T : new();
+public interface IChapter<T> where T : new()
+{
+    Task<Either<Error, T>> Forward(T context);
+}
