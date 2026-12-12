@@ -166,15 +166,20 @@ Selection rules:
 
 | Situation | Result |
 |---|---|
-| Plot file missing | `Left`, code `error-plot-file-not-found` |
-| Source file missing, or a `null` source path | `Left`, code `error-source-code-file-not-found` |
+| Plot file missing (or the path is empty, `null` or a directory) | `Left`, code `error-plot-file-not-found` |
+| Plot file is not a JSON array of strings (e.g. a trailing comma, `null` or an object) | `Left`, code `error-plot-file-invalid` |
+| Plot file cannot be read (I/O error or access denied) | `Left`, code `error-plot-file-unreadable` |
+| Source file missing (or the path is empty, `null` or a directory) | `Left`, code `error-source-code-file-not-found` |
+| Source file cannot be read (I/O error or access denied) | `Left`, code `error-source-code-file-unreadable` |
 | `externalTypes` contains `null`, or a type whose assembly cannot be referenced (dynamic, or with neither a file location nor in-memory metadata) | `Left`, code `error-invalid-reference`. For a type whose assembly cannot be referenced, `Message` names the type. |
 | Compilation fails | `Left`, code `error-compile-rules`. `Message` lists every compiler error, one per line, ordered by file path and then by position. Paths are compared ordinally, so `source10.cs` sorts before `source2.cs`. Each line starts with the source file path, or with `source<N>.cs` when no path is given (`N` is zero-based: `source0.cs`, `source1.cs`, …). An error without a source location does not start with a path. `Context` holds the same lines as a `string[]`. |
 | Two or more chapters share a name in the plot | `Left`, code `error-ambiguous-chapter`. `Message` lists their full type names. |
 | A compiled chapter cannot be instantiated (e.g. its constructor throws) | `Left`, code `error-chapter-instantiation`. `Message` holds the type name and the reason. |
 | A chapter returns `Left(error)` | `Left(error)`. If the chapter did not set `Context`, it is set to the context the chapter received. |
 | A chapter throws | `Left`, code `error-exception`, with the exception's `Message` and `StackTrace`, and `Context` set to the context the chapter received |
-| Any other exception (e.g. in a provider or in the context constructor) | `Left`, code `error-exception`, with the exception's `Message` and `StackTrace` |
+| Any other exception (e.g. in a provider or in the context constructor) | `Left`, code `error-exception`, with the exception's `Message` and `StackTrace`. If it comes from a file provider, `Context` is the file path. |
+
+The errors of the file providers (`FilePlotProvider`, `FileSourceCodeProvider`) name the file: `Message` is `"<what>: <path>"` (for example `Plot file is invalid: plot.json`) and `Context` is the path.
 
 The errors are exposed as static `Error` values in `Workflow.Engine.Constants.Errors`. Compare codes like this: `error.Code == Errors.AmbiguousChapterError.Code`.
 
@@ -218,7 +223,11 @@ How enrichment behaves:
 
 ## Dependency injection
 
-Namespace: `Workflow.Engine.Extensions.Initialization`. Every registration is a **singleton**.
+`Workflow.Engine.Extensions` is an optional package: install it only if you use `Microsoft.Extensions.DependencyInjection`.
+
+Namespace: `Workflow.Engine.Extensions.Initialization` (class `InitializationExtensions`). Every registration is a **singleton**.
+
+The helpers do not override what is already registered: `ICompiler`, `IFileSystem`, `IChaptersProvider<T>`, `IRunner<T>` and the file providers are added only if their service type is not registered yet. So you can register your own `IFileSystem` (or compiler) first, and you can register several context types. `AddCustomPlotProvider` and `AddCustomSourceCodeProvider` replace any existing `IPlotProvider` / `ISourceCodeProvider` registration, so your providers win whatever the order of the calls.
 
 | Method | Registers |
 |---|---|
@@ -245,6 +254,8 @@ public interface ISourceCodeProvider
 ```
 
 `ISourceCodeProvider.Get` must return one source per path, in the same order: the paths label the compiler errors. Returning more sources than paths makes the run fail with `error-exception`.
+
+Providers should return `Left` instead of throwing. To turn an exception into an `Error` with code `error-exception`, use the public extension `ex.ToError()` (namespace `Workflow.Engine.Extensions`).
 
 Build plots with `Plot.WithChapters(string[])` or `plot.WithChapter(string)`.
 
@@ -293,8 +304,6 @@ The repository contains these test projects:
 
 They use NUnit, Shouldly, NSubstitute and `System.IO.Abstractions.TestingHelpers`.
 
-> Note: `Workflow.Engine.Extensions` references the **published** `Workflow.Engine` / `Workflow.Engine.Infrastructure` NuGet packages (1.1.0), not the in-repo projects. Restoring it requires access to nuget.org.
-
 ## Release process
 
 The version to publish lives in `tag.version`. There are three GitHub Actions workflows:
@@ -304,3 +313,7 @@ The version to publish lives in `tag.version`. There are three GitHub Actions wo
 - `publish-extensions-on-demand.yml` is started manually. It publishes `Workflow.Engine.Extensions` from a given tag with a given version.
 
 All three workflows need the `NUGET_API_KEY` secret. `nuget-publish.yml` also needs `REPO_ACCESS_USER` and `REPO_ACCESS_TOKEN` to push the tag.
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE).
