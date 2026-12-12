@@ -169,7 +169,7 @@ Selection rules:
 | Plot file missing | `Left`, code `error-plot-file-not-found` |
 | Source file missing, or a `null` source path | `Left`, code `error-source-code-file-not-found` |
 | `externalTypes` contains `null`, or a type whose assembly cannot be referenced (dynamic, or with neither a file location nor in-memory metadata) | `Left`, code `error-invalid-reference`. For a type whose assembly cannot be referenced, `Message` names the type. |
-| Compilation fails | `Left`, code `error-compile-rules`. `Message` lists every compiler error, one per line, ordered by file path (ordinal comparison) and then by position. Each line starts with the source file path (or `source<N>.cs` when no path is given). `Context` holds the same lines as a `string[]`. |
+| Compilation fails | `Left`, code `error-compile-rules`. `Message` lists every compiler error, one per line, ordered by file path and then by position. Paths are compared ordinally, so `source10.cs` sorts before `source2.cs`. Each line starts with the source file path, or with `source<N>.cs` when no path is given (`N` is zero-based: `source0.cs`, `source1.cs`, …). An error without a source location does not start with a path. `Context` holds the same lines as a `string[]`. |
 | Two or more chapters share a name in the plot | `Left`, code `error-ambiguous-chapter`. `Message` lists their full type names. |
 | A compiled chapter cannot be instantiated (e.g. its constructor throws) | `Left`, code `error-chapter-instantiation`. `Message` holds the type name and the reason. |
 | A chapter returns `Left(error)` | `Left(error)`. If the chapter did not set `Context`, it is set to the context the chapter received. |
@@ -272,7 +272,7 @@ Every other assembly must be brought in by passing one of its types in `external
 
 Every call to `Run` compiles the sources again into a uniquely named assembly. That assembly is loaded into its own collectible `AssemblyLoadContext`, which is unloaded when the run ends. Its memory is reclaimed once nothing references the compiled types any more. Parallel runs each get their own load context.
 
-The compiled chapters bind to the copies of `Workflow.Engine` and of your external types that your process has already loaded. This also works when `Workflow.Engine` itself lives in a custom `AssemblyLoadContext`, as in plugin hosts.
+At run time, the compiled chapters bind to exactly the assemblies they were compiled against: the default references listed above and the assemblies of the types you pass in `externalTypes`. Anything else they need is resolved through the load contexts of those assemblies. This also works when `Workflow.Engine` itself lives in a custom `AssemblyLoadContext`, as in plugin hosts.
 
 Single-file published apps (`PublishSingleFile`) are supported: when an assembly has no file location, its reference is built from its in-memory metadata.
 
