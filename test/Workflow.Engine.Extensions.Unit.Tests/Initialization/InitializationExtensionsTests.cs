@@ -94,13 +94,15 @@ internal class InitializationExtensionsTests
     [Test]
     public void AddFileScopedWorkflowEngine_ForTwoContexts_RegistersSharedServicesOnce()
     {
-        var services = _sut;
+        _sut.AddFileScopedWorkflowEngine<TestContext>();
+        _sut.AddFileScopedWorkflowEngine<OtherContext>();
 
-        services.AddFileScopedWorkflowEngine<TestContext>();
-        services.AddFileScopedWorkflowEngine<OtherContext>();
-
-        services.Count(d => d.ServiceType == typeof(ICompiler)).ShouldBe(1);
-        services.Count(d => d.ServiceType == typeof(IPlotProvider)).ShouldBe(1);
+        _sut.Count(d => d.ServiceType == typeof(ICompiler)).ShouldBe(1);
+        _sut.Count(d => d.ServiceType == typeof(IPlotProvider)).ShouldBe(1);
+        _sut.Count(d => d.ServiceType == typeof(IRunner<TestContext>)).ShouldBe(1);
+        _sut.Count(d => d.ServiceType == typeof(IChaptersProvider<TestContext>)).ShouldBe(1);
+        _sut.Count(d => d.ServiceType == typeof(IRunner<OtherContext>)).ShouldBe(1);
+        _sut.Count(d => d.ServiceType == typeof(IChaptersProvider<OtherContext>)).ShouldBe(1);
     }
 
     [Test]
@@ -112,8 +114,27 @@ internal class InitializationExtensionsTests
 
         _sut.AddCustomScopedWorkflowEngine<TestContext>(customPlot, customSourceCode);
 
+        _sut.Count(d => d.ServiceType == typeof(IPlotProvider)).ShouldBe(1);
+        _sut.Count(d => d.ServiceType == typeof(ISourceCodeProvider)).ShouldBe(1);
         var sp = _sut.BuildServiceProvider();
         sp.GetRequiredService<IPlotProvider>().ShouldBeSameAs(customPlot);
+        sp.GetRequiredService<ISourceCodeProvider>().ShouldBeSameAs(customSourceCode);
+    }
+
+    [Test]
+    public void AddFileScopedWorkflowEngine_AfterCustomScoped_CustomProvidersAreKept()
+    {
+        var customPlot = Substitute.For<IPlotProvider>();
+        var customSourceCode = Substitute.For<ISourceCodeProvider>();
+        _sut.AddCustomScopedWorkflowEngine<TestContext>(customPlot, customSourceCode);
+
+        _sut.AddFileScopedWorkflowEngine<TestContext>();
+
+        _sut.Count(d => d.ServiceType == typeof(IPlotProvider)).ShouldBe(1);
+        _sut.Count(d => d.ServiceType == typeof(ISourceCodeProvider)).ShouldBe(1);
+        var sp = _sut.BuildServiceProvider();
+        sp.GetRequiredService<IPlotProvider>().ShouldBeSameAs(customPlot);
+        sp.GetRequiredService<ISourceCodeProvider>().ShouldBeSameAs(customSourceCode);
     }
 
     private class TestContext { }
