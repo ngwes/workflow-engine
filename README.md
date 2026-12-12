@@ -179,7 +179,9 @@ Selection rules:
 | A chapter throws | `Left`, code `error-exception`, with the exception's `Message` and `StackTrace`, and `Context` set to the context the chapter received |
 | Any other exception (e.g. in a provider or in the context constructor) | `Left`, code `error-exception`, with the exception's `Message` and `StackTrace`. If it comes from a file provider, `Context` is the file path. |
 
-The not-found, invalid and unreadable errors of the file providers (`FilePlotProvider`, `FileSourceCodeProvider`) name the file: `Message` is `"<what>: <path>"` (for example `Plot file is invalid: plot.json`) and `Context` is the path. Any other exception from a file provider keeps the exception's own `Message`, with `Context` set to the path.
+The not-found, invalid and unreadable errors of the file providers (`FilePlotProvider`, `FileSourceCodeProvider`) name the file: `Message` is `"<what>: <path>"` (for example `Plot file is invalid: plot.json`) and `Context` is the path. When an exception caused an invalid or unreadable error, `StackTrace` holds that exception (type, message and stack trace), so you can see the JSON line and position or the I/O reason. Any other exception from a file provider keeps the exception's own `Message`, with `Context` set to the path.
+
+"Access denied" gives `*-unreadable` only when the file exists but cannot be opened. If the process cannot access the file's folder, .NET reports the file as missing, and the error is `*-not-found`.
 
 The errors are exposed as static `Error` values in `Workflow.Engine.Constants.Errors`. Compare codes like this: `error.Code == Errors.AmbiguousChapterError.Code`.
 
@@ -229,6 +231,10 @@ Namespace: `Workflow.Engine.Extensions.Initialization` (class `InitializationExt
 
 The helpers do not override what is already registered: `ICompiler`, `IFileSystem`, `IChaptersProvider<T>` and `IRunner<T>` are added only if they are not registered yet, and the file providers only if no `IPlotProvider` / `ISourceCodeProvider` is registered yet. So you can register your own `IFileSystem` (or compiler) first, and you can register several context types. `AddCustomPlotProvider` and `AddCustomSourceCodeProvider` replace any existing `IPlotProvider` / `ISourceCodeProvider` registration, so your providers win whatever the order of the calls.
 
+`IPlotProvider` and `ISourceCodeProvider` are shared by every context type. Calling `AddCustomScopedWorkflowEngine` for a second context replaces the providers registered for the first one.
+
+The check is on the closed types (for example `IRunner<OrderContext>`). An open-generic registration such as `services.AddSingleton(typeof(IRunner<>), typeof(MyRunner<>))` does not stop the helpers from adding their own `Runner<T>`, and the helper's registration is the one resolved.
+
 | Method | Registers |
 |---|---|
 | `AddWorkflowEngine<T>()` | `ICompiler`, `IFileSystem` (real file system), `IChaptersProvider<T>` and `IRunner<T>`. You must register an `IPlotProvider` and an `ISourceCodeProvider` yourself. |
@@ -255,7 +261,7 @@ public interface ISourceCodeProvider
 
 `ISourceCodeProvider.Get` must return one source per path, in the same order: the paths label the compiler errors. Returning more sources than paths makes the run fail with `error-exception`.
 
-Providers should return `Left` instead of throwing. To turn an exception into an `Error` with code `error-exception`, use the public extension `ex.ToError()` (namespace `Workflow.Engine.Extensions`).
+Providers should return `Left` instead of throwing. To turn an exception into an `Error` with code `error-exception`, use the public extension `ex.ToError()`. It ships in the core `Workflow.Engine` package, in namespace `Workflow.Engine.Extensions`: you don't need the optional `Workflow.Engine.Extensions` package for it.
 
 Build plots with `Plot.WithChapters(string[])` or `plot.WithChapter(string)`.
 
@@ -316,4 +322,4 @@ All three workflows need the `NUGET_API_KEY` secret. `nuget-publish.yml` also ne
 
 ## License
 
-Apache-2.0. See [LICENSE](LICENSE).
+Apache-2.0. See [LICENSE](https://github.com/ngwes/workflow-engine/blob/main/LICENSE).
