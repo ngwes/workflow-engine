@@ -601,35 +601,31 @@ internal class RunnerTests
     [Test]
     public async Task Run_ParallelRuns_AllSucceedIndependently()
     {
-        var chapterToCompile =
-           """
-           using System.Threading.Tasks;
-           using TinyFp;
-           using TinyFp.Extensions;
-           using Workflow.Engine.Chapters;
-           using Workflow.Engine.Models;
-           using Workflow.Engine.Integration.Tests.Run;
-
-           namespace Workflow.Engine.Infrastructure.Unit.Tests.Stubs;
-
-           public class CompiledChapter : IChapter<ExecutionContext>
-           {
-               public Task<Either<Error, ExecutionContext>> Forward(ExecutionContext context)
-               {
-                   return Either<Error, ExecutionContext>.Right(context.Tee(_ => _.AddMemory("Compiled", "CompiledChapterValue"))).AsTask();
-               }
-           }
-           """;
-
-        var chapterPath = Path.Combine("root", "chapters", "compiledChapter.cs");
-        _fileSystem.AddDirectory(Path.Combine("root", "chapters"));
-        _fileSystem.AddFile(chapterPath, new MockFileData(chapterToCompile));
+        var compiler = new TrackingCompiler(_compiler);
+        var sut = new Runner<ExecutionContext>(new ChaptersProvider<ExecutionContext>(_plotProvider, _sourceCodeProvider, compiler));
+        var chapterPath = AddCompiledChapter();
         var plotPath = AddPlot("CompiledChapter");
 
         var results = await Task.WhenAll(Enumerable.Range(0, 20)
-                                                   .Select(_ => Task.Run(() => _sut.Run(plotPath, [typeof(ExecutionContext)], chapterPath))));
+                                                   .Select(_ => Task.Run(() => sut.Run(plotPath, [typeof(ExecutionContext)], chapterPath))));
 
         results.ShouldAllBe(r => r.IsRight && r.Unwrap().ExecutionMemory.ContainsKey("Compiled"));
+        compiler.LoadContexts.Select(loadContext => loadContext.Name).Distinct().Count().ShouldBe(20);
+    }
+
+    [Test]
+    public async Task Run_WhenRunSucceeds_UnloadsCompiledAssembly()
+    {
+        var compiler = new TrackingCompiler(_compiler);
+        var sut = new Runner<ExecutionContext>(new ChaptersProvider<ExecutionContext>(_plotProvider, _sourceCodeProvider, compiler));
+        var chapterPath = AddCompiledChapter();
+        var plotPath = AddPlot("CompiledChapter");
+
+        var result = await sut.Run(plotPath, [typeof(ExecutionContext)], chapterPath);
+
+        result.IsRight.ShouldBeTrue();
+        result.Unwrap().ExecutionMemory.Keys.ShouldContain("Compiled");
+        compiler.LoadContexts.ShouldHaveSingleItem().Unloaded.ShouldBeTrue();
     }
 
     private string AddPlot(params string[] chapterNames)
@@ -638,6 +634,32 @@ internal class RunnerTests
         _fileSystem.AddDirectory(Path.Combine("root", "plot"));
         _fileSystem.AddFile(plotPath, new MockFileData(JsonSerializer.Serialize(chapterNames)));
         return plotPath;
+    }
+
+    private string AddCompiledChapter()
+    {
+        var chapterPath = Path.Combine("root", "chapters", "compiledChapter.cs");
+        _fileSystem.AddDirectory(Path.Combine("root", "chapters"));
+        _fileSystem.AddFile(chapterPath, new MockFileData(
+            """
+            using System.Threading.Tasks;
+            using TinyFp;
+            using TinyFp.Extensions;
+            using Workflow.Engine.Chapters;
+            using Workflow.Engine.Models;
+            using Workflow.Engine.Integration.Tests.Run;
+
+            namespace Workflow.Engine.Infrastructure.Unit.Tests.Stubs;
+
+            public class CompiledChapter : IChapter<ExecutionContext>
+            {
+                public Task<Either<Error, ExecutionContext>> Forward(ExecutionContext context)
+                {
+                    return Either<Error, ExecutionContext>.Right(context.Tee(_ => _.AddMemory("Compiled", "CompiledChapterValue"))).AsTask();
+                }
+            }
+            """));
+        return chapterPath;
     }
 
     private sealed class ThrowingChaptersProvider : IChaptersProvider<ExecutionContext>

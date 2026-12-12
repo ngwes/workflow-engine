@@ -2,6 +2,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
 using System.Threading.Tasks;
@@ -30,8 +31,9 @@ internal class CompilerTests
         var resultAssembly = _sut.Compile([source, source2], [typeof(ExecutionContext)]);
 
         resultAssembly.IsRight.ShouldBeTrue();
+        using var compiled = resultAssembly.Unwrap();
 
-        var steps = resultAssembly.Unwrap().Assembly.ExportedTypes
+        var steps = compiled.Assembly.ExportedTypes
                 .Where(x => typeof(IChapter<ExecutionContext>).IsAssignableFrom(x) && !x.IsInterface && !x.IsAbstract)
                 .Select(Activator.CreateInstance)
                 .Cast<IChapter<ExecutionContext>>()
@@ -78,15 +80,16 @@ internal class CompilerTests
         var result = _sut.Compile(["public class P { public string Name { get => field; set => field = value ?? \"\"; } }"], []);
 
         result.IsRight.ShouldBeTrue();
+        result.Unwrap().Dispose();
     }
 
     [Test]
     public void Compile_ReturnsUniquelyNamedAssemblyInCollectibleContext()
     {
-        var result = _sut.Compile(["public class P { }"], []);
+        using var compiled = _sut.Compile(["public class P { }"], []).Unwrap();
 
-        result.Unwrap().Assembly.GetName().Name.ShouldStartWith("Workflow.Engine.Chapters.");
-        AssemblyLoadContext.GetLoadContext(result.Unwrap().Assembly)!.IsCollectible.ShouldBeTrue();
+        compiled.Assembly.GetName().Name.ShouldStartWith("Workflow.Engine.Chapters.");
+        AssemblyLoadContext.GetLoadContext(compiled.Assembly)!.IsCollectible.ShouldBeTrue();
     }
 
     [Test]
@@ -94,15 +97,56 @@ internal class CompilerTests
     {
         var source = await File.ReadAllTextAsync(Path.Combine(".", "Stubs", "TestStep.cs"));
 
-        var result = _sut.Compile([source], [typeof(ExecutionContext)]);
+        using var compiled = _sut.Compile([source], [typeof(ExecutionContext)]).Unwrap();
 
-        typeof(IChapter<ExecutionContext>).IsAssignableFrom(result.Unwrap().Assembly.GetType("Workflow.Engine.Infrastructure.Unit.Tests.Stubs.TestStep")).ShouldBeTrue();
+        typeof(IChapter<ExecutionContext>).IsAssignableFrom(compiled.Assembly.GetType("Workflow.Engine.Infrastructure.Unit.Tests.Stubs.TestStep")).ShouldBeTrue();
+    }
+
+    [Test]
+    public void Compile_WhenEngineIsLoadedInCustomLoadContext_ChapterTypesBindToThatCopy()
+    {
+        var source = """
+            using System.Threading.Tasks;
+            using TinyFp;
+            using Workflow.Engine.Chapters;
+            using Workflow.Engine.Models;
+
+            public class PluginChapter : IChapter<object>
+            {
+                public Task<Either<Error, object>> Forward(object context)
+                    => Task.FromResult(Either<Error, object>.Right(context));
+            }
+            """;
+        var pluginHost = new PluginHostLoadContext(typeof(CompilerTests).Assembly.Location);
+
+        try
+        {
+            var engine = pluginHost.LoadFromAssemblyName(typeof(IChapter<>).Assembly.GetName());
+            AssemblyLoadContext.GetLoadContext(engine).ShouldBeSameAs(pluginHost);
+
+            var compiler = Activator.CreateInstance(engine.GetType("Workflow.Engine.Compilation.Compiler")!)!;
+            var result = compiler.GetType().GetMethod("Compile")!.Invoke(compiler, [new[] { source }, Type.EmptyTypes, null])!;
+            result.GetType().GetProperty("IsRight")!.GetValue(result).ShouldBe(true);
+            var compiled = result.GetType().GetMethod("Unwrap", Type.EmptyTypes)!.Invoke(result, null)!;
+            var assembly = (Assembly)compiled.GetType().GetProperty("Assembly")!.GetValue(compiled)!;
+            var pluginChapterInterface = engine.GetType("Workflow.Engine.Chapters.IChapter`1")!.MakeGenericType(typeof(object));
+
+            pluginChapterInterface.IsAssignableFrom(assembly.GetType("PluginChapter")).ShouldBeTrue();
+
+            ((IDisposable)compiled).Dispose();
+        }
+        finally
+        {
+            pluginHost.Unload();
+        }
     }
 
     [Test]
     public void Compile_AfterDispose_LoadContextIsCollected()
     {
-        var weak = CompileAndDispose();
+        var (weak, unloaded) = CompileAndDispose();
+
+        unloaded.ShouldBeTrue();
 
         for (var i = 0; weak.IsAlive && i < 10; i++)
         {
@@ -113,15 +157,31 @@ internal class CompilerTests
         weak.IsAlive.ShouldBeFalse();
     }
 
+    // Without an explicit Unload() a context starts unloading only when a GC finalizes it, so "unloaded" is read
+    // right after Dispose, before any GC.
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private WeakReference CompileAndDispose()
+    private (WeakReference Weak, bool Unloaded) CompileAndDispose()
     {
         var source = File.ReadAllText(Path.Combine(".", "Stubs", "TestStep.cs"));
         var compiled = _sut.Compile([source], [typeof(ExecutionContext)]).Unwrap();
-        var weak = new WeakReference(AssemblyLoadContext.GetLoadContext(compiled.Assembly));
+        var loadContext = AssemblyLoadContext.GetLoadContext(compiled.Assembly)!;
+        var unloaded = false;
+        loadContext.Unloading += _ => unloaded = true;
+        var weak = new WeakReference(loadContext);
 
         compiled.Dispose();
 
-        return weak;
+        return (weak, unloaded);
+    }
+
+    // A plugin host's context: it loads its own copy of Workflow.Engine and its dependencies by path (from the
+    // test's deps.json); framework assemblies fall back to the Default context.
+    private sealed class PluginHostLoadContext(string componentPath)
+        : AssemblyLoadContext(name: "CompilerTests.PluginHost", isCollectible: true)
+    {
+        private readonly AssemblyDependencyResolver _resolver = new(componentPath);
+
+        protected override Assembly Load(AssemblyName assemblyName)
+            => _resolver.ResolveAssemblyToPath(assemblyName) is { } path ? LoadFromAssemblyPath(path) : null;
     }
 }
