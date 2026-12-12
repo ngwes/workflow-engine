@@ -460,6 +460,7 @@ internal class RunnerTests
 
         result.IsLeft.ShouldBeTrue();
         result.UnwrapLeft().Code.ShouldBe("error-exception");
+        result.UnwrapLeft().Message.ShouldBe("ctor boom");
     }
 
     [Test]
