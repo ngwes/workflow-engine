@@ -15,4 +15,5 @@ public static class Errors
 
     public static readonly Error AmbiguousChapterError = Error.WithCode("error-ambiguous-chapter");
     public static readonly Error ChapterInstantiationError = Error.WithCode("error-chapter-instantiation");
+    public static readonly Error InvalidReferenceError = Error.WithCode("error-invalid-reference");
 }

@@ -401,6 +401,28 @@ internal class ChaptersProviderTests
         result.Unwrap().Chapters.ShouldBeEmpty();
     }
 
+    [Test]
+    public async Task Get_WhenSourcePathElementIsNull_ReturnsSourceNotFound()
+    {
+        var plotPath = AddPlot("X");
+
+        var result = await _sut.Get(plotPath, [], [typeof(ExecutionContext)], [null]);
+
+        result.IsLeft.ShouldBeTrue();
+        result.UnwrapLeft().Code.ShouldBe("error-source-code-file-not-found");
+    }
+
+    [Test]
+    public async Task Get_WhenExternalTypeElementIsNull_ReturnsInvalidReference()
+    {
+        var plotPath = AddPlot("X");
+
+        var result = await _sut.Get(plotPath, [], [null]);
+
+        result.IsLeft.ShouldBeTrue();
+        result.UnwrapLeft().Code.ShouldBe("error-invalid-reference");
+    }
+
     private static IEnumerable<string> Names(Either<Error, LoadedChapters<ExecutionContext>> result)
         => result.Unwrap().Chapters.Select(c => c.GetType().Name);
 

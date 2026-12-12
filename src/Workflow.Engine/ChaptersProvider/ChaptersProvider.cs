@@ -38,8 +38,8 @@ public class ChaptersProvider<T>(
         => SafeExecution.TryAsync(() => Load(
             plotPath,
             WithoutNulls(builtInChapters),
-            WithoutNulls(externalTypes),
-            WithoutNulls(sourceCodePaths)));
+            externalTypes ?? [],
+            sourceCodePaths ?? []));
 
     private Task<Either<Error, LoadedChapters<T>>> Load(
         string plotPath,
@@ -48,9 +48,14 @@ public class ChaptersProvider<T>(
         string[] sourceCodePaths)
         => sourceCodeProvider.Get(sourceCodePaths)
         .BindAsync(sources => plotProvider.Get(plotPath)
-        .BindAsync(plot => compiler.Compile(sources, externalTypes.ToMetadataReferences())
+        .BindAsync(plot => Compile(sources, externalTypes)
                                    .Bind(assembly => Select(plot, assembly, builtInChapters))
                                    .AsTask()));
+
+    private Either<Error, Assembly> Compile(string[] sources, Type[] externalTypes)
+        => externalTypes.Any(type => type is null)
+        ? Either<Error, Assembly>.Left(InvalidReferenceError.WithMessage("externalTypes contains a null element"))
+        : compiler.Compile(sources, externalTypes.ToMetadataReferences());
 
     private static Either<Error, LoadedChapters<T>> Select(
         Plot plot,
