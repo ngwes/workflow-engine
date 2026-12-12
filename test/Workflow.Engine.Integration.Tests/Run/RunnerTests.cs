@@ -501,6 +501,20 @@ internal class RunnerTests
     }
 
     [Test]
+    public async Task Run_WhenPlotJsonMalformed_ReturnsInvalidPlotError()
+    {
+        var chapterPath = AddCompiledChapter();
+        var plotPath = Path.Combine("root", "plot", "plot.json");
+        _fileSystem.AddDirectory(Path.Combine("root", "plot"));
+        _fileSystem.AddFile(plotPath, new MockFileData("[\"CompiledChapter\",]"));
+
+        var result = await _sut.Run(plotPath, [typeof(ExecutionContext)], chapterPath);
+
+        result.IsLeft.ShouldBeTrue();
+        result.UnwrapLeft().Code.ShouldBe("error-plot-file-invalid");
+    }
+
+    [Test]
     public async Task Run_WhenChapterReturnsNewInstance_ReturnsThatInstance()
     {
         var plotPath = AddPlot("ReplacingChapter");
