@@ -454,7 +454,7 @@ internal class RunnerTests
     public async Task Run_WhenContextConstructorThrows_ReturnsExceptionError()
     {
         var sut = new Runner<ThrowingConstructorContext>(
-            new StubChaptersProvider<ThrowingConstructorContext>(Either<Error, IChapter<ThrowingConstructorContext>[]>.Right([])));
+            new StubChaptersProvider<ThrowingConstructorContext>(Either<Error, LoadedChapters<ThrowingConstructorContext>>.Right(new LoadedChapters<ThrowingConstructorContext>([]))));
 
         var result = await sut.Run("plot.json", [typeof(ThrowingConstructorContext)]);
 
@@ -467,12 +467,27 @@ internal class RunnerTests
     {
         // TinyFp rejects Either.Right(null), so the closest a provider can get to "no chapters" is a default Either.
         var sut = new Runner<ExecutionContext>(
-            new StubChaptersProvider<ExecutionContext>(default(Either<Error, IChapter<ExecutionContext>[]>)));
+            new StubChaptersProvider<ExecutionContext>(default(Either<Error, LoadedChapters<ExecutionContext>>)));
 
         var result = await sut.Run("plot.json", [typeof(ExecutionContext)]);
 
         result.IsLeft.ShouldBeTrue();
         result.UnwrapLeft().Code.ShouldBe("error-exception");
+    }
+
+    [Test]
+    public async Task Run_DisposesLoadedChapters_EvenWhenChapterThrows()
+    {
+        var owner = new RecordingDisposable();
+        var sut = new Runner<ExecutionContext>(
+            new StubChaptersProvider<ExecutionContext>(
+                Either<Error, LoadedChapters<ExecutionContext>>.Right(
+                    new LoadedChapters<ExecutionContext>([new ExceptionCausingChapter()], owner))));
+
+        var result = await sut.Run("plot.json", [typeof(ExecutionContext)]);
+
+        result.IsLeft.ShouldBeTrue();
+        owner.Disposed.ShouldBeTrue();
     }
 
     private string AddPlot(params string[] chapterNames)
@@ -485,7 +500,7 @@ internal class RunnerTests
 
     private sealed class ThrowingChaptersProvider : IChaptersProvider<ExecutionContext>
     {
-        public Task<Either<Error, IChapter<ExecutionContext>[]>> Get(
+        public Task<Either<Error, LoadedChapters<ExecutionContext>>> Get(
             string plotPath,
             IChapter<ExecutionContext>[] builtInChapters,
             Type[] externalTypes,
@@ -493,14 +508,21 @@ internal class RunnerTests
             => throw new InvalidOperationException("boom");
     }
 
-    private sealed class StubChaptersProvider<TContext>(Either<Error, IChapter<TContext>[]> chapters) : IChaptersProvider<TContext> where TContext : new()
+    private sealed class StubChaptersProvider<TContext>(Either<Error, LoadedChapters<TContext>> chapters) : IChaptersProvider<TContext> where TContext : new()
     {
-        public Task<Either<Error, IChapter<TContext>[]>> Get(
+        public Task<Either<Error, LoadedChapters<TContext>>> Get(
             string plotPath,
             IChapter<TContext>[] builtInChapters,
             Type[] externalTypes,
             params string[] sourceCodePaths)
             => Task.FromResult(chapters);
+    }
+
+    private sealed class RecordingDisposable : IDisposable
+    {
+        public bool Disposed { get; private set; }
+
+        public void Dispose() => Disposed = true;
     }
 
     private sealed class ThrowingConstructorContext

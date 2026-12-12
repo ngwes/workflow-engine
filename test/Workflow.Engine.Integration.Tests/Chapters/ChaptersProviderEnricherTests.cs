@@ -104,7 +104,7 @@ internal class ChaptersProviderEnricherTests
 
         result.IsRight.ShouldBeTrue();
 
-        var chapters = result.Unwrap();
+        var chapters = result.Unwrap().Chapters;
 
         var pipelineResult = await ChapterSequence.Run(new ExecutionContext(), chapters);
 

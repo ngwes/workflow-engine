@@ -11,7 +11,7 @@ public class ChaptersProviderEnricher<T>(
     IChaptersProvider<T> chaptersProvider,
     IChaptersEnricher<T> chaptersEnricher) : IChaptersProvider<T> where T : new()
 {
-    public Task<Either<Error, IChapter<T>[]>> Get(
+    public Task<Either<Error, LoadedChapters<T>>> Get(
         string plotPath,
         IChapter<T>[] builtInChapters,
         Type[] externalTypes,
@@ -20,5 +20,5 @@ public class ChaptersProviderEnricher<T>(
                                 builtInChapters,
                                 externalTypes,
                                 sourceCodePaths)
-        .MapAsync(_ => chaptersEnricher.Enrich(_));
+        .MapAsync(set => new LoadedChapters<T>(chaptersEnricher.Enrich(set.Chapters), owner: set));
 }

@@ -1,6 +1,5 @@
 ﻿using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
-using PipelineFp.Pipelines;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -42,7 +41,6 @@ internal static class Compilation
             MetadataReference.CreateFromFile(Path.Combine(DotNetCoreDirectory, SystemCollections)),
             MetadataReference.CreateFromFile(typeof(System.Text.Json.JsonSerializer).Assembly.Location),
             MetadataReference.CreateFromFile(typeof(Unit).Assembly.Location),
-            MetadataReference.CreateFromFile(typeof(Pipeline<>).Assembly.Location),
             MetadataReference.CreateFromFile(typeof(IChapter<>).Assembly.Location),
             MetadataReference.CreateFromFile(typeof(System.Linq.Expressions.BlockExpression).Assembly.Location),
             MetadataReference.CreateFromFile(typeof(Console).Assembly.Location),

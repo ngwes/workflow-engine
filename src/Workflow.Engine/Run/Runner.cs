@@ -46,9 +46,11 @@ public class Runner<T>(
                 return Either<Error, T>.Left(chapters.UnwrapLeft());
             }
 
+            using var loaded = chapters.Unwrap();
+
             var current = new T();
 
-            foreach (var chapter in chapters.Unwrap())
+            foreach (var chapter in loaded.Chapters)
             {
                 try
                 {
