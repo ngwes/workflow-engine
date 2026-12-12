@@ -1,10 +1,7 @@
-﻿using NSubstitute;
-using Shouldly;
+﻿using Shouldly;
 using System;
 using System.IO;
-using System.IO.Abstractions;
 using System.IO.Abstractions.TestingHelpers;
-using System.Threading;
 using System.Threading.Tasks;
 using Workflow.Engine.Infrastructure.SourceCodeProviders;
 
@@ -93,7 +90,7 @@ internal class FileSourceCodeProviderTests
     public async Task Get_WhenReadThrowsUnauthorizedAccess_ReturnsUnreadable()
     {
         var path = Path.Combine("root", "first", "source.cs");
-        var fileSystem = FileSystemWhoseReadFails(path, new UnauthorizedAccessException("denied"));
+        var fileSystem = FileSystemSubstitute.WhoseReadFails(path, new UnauthorizedAccessException("denied"));
 
         var result = await new FileSourceCodeProvider(fileSystem).Get(path);
 
@@ -108,7 +105,7 @@ internal class FileSourceCodeProviderTests
     public async Task Get_WhenReadThrowsUnexpectedException_ReturnsExceptionError()
     {
         var path = Path.Combine("root", "first", "source.cs");
-        var fileSystem = FileSystemWhoseReadFails(path, new InvalidOperationException("unexpected"));
+        var fileSystem = FileSystemSubstitute.WhoseReadFails(path, new InvalidOperationException("unexpected"));
 
         var result = await new FileSourceCodeProvider(fileSystem).Get(path);
 
@@ -116,6 +113,19 @@ internal class FileSourceCodeProviderTests
         var error = result.UnwrapLeft();
         error.Code.ShouldBe("error-exception");
         error.Message.ShouldBe("unexpected");
+        error.Context.ShouldBe(path);
+    }
+
+    [TestCase("", TestName = "Get_WhenPathIsEmpty_ReturnsNotFound")]
+    [TestCase("   ", TestName = "Get_WhenPathIsWhitespace_ReturnsNotFound")]
+    public async Task Get_WhenPathIsBlank_ReturnsNotFound(string path)
+    {
+        var result = await _sut.Get(path);
+
+        result.IsLeft.ShouldBeTrue();
+        var error = result.UnwrapLeft();
+        error.Code.ShouldBe("error-source-code-file-not-found");
+        error.Context.ShouldBe(path);
     }
 
     [Test]
@@ -125,16 +135,5 @@ internal class FileSourceCodeProviderTests
 
         result.IsRight.ShouldBeTrue();
         result.Unwrap().ShouldBeEmpty();
-    }
-
-    private static IFileSystem FileSystemWhoseReadFails(string path, Exception exception)
-    {
-        var file = Substitute.For<IFile>();
-        file.Exists(path).Returns(true);
-        file.ReadAllTextAsync(path, Arg.Any<CancellationToken>()).Returns(Task.FromException<string>(exception));
-
-        var fileSystem = Substitute.For<IFileSystem>();
-        fileSystem.File.Returns(file);
-        return fileSystem;
     }
 }

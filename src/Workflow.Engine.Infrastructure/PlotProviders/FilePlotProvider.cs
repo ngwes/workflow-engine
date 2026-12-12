@@ -26,12 +26,12 @@ public class FilePlotProvider(IFileSystem fileSystem) : IPlotProvider
             var chapters = JsonSerializer.Deserialize<string[]>(content);
 
             return chapters is null
-                ? Either<Error, Plot>.Left(InvalidPlotFileError.WithMessage($"Plot file is invalid: {plotPath}").WithContext(plotPath))
+                ? Invalid(plotPath)
                 : Either<Error, Plot>.Right(Plot.WithChapters(chapters));
         }
         catch (JsonException)
         {
-            return Either<Error, Plot>.Left(InvalidPlotFileError.WithMessage($"Plot file is invalid: {plotPath}").WithContext(plotPath));
+            return Invalid(plotPath);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -42,4 +42,7 @@ public class FilePlotProvider(IFileSystem fileSystem) : IPlotProvider
             return Either<Error, Plot>.Left(ex.ToError().WithContext(plotPath));
         }
     }
+
+    private static Either<Error, Plot> Invalid(string plotPath)
+        => Either<Error, Plot>.Left(InvalidPlotFileError.WithMessage($"Plot file is invalid: {plotPath}").WithContext(plotPath));
 }

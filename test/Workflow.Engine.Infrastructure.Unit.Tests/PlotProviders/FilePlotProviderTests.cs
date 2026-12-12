@@ -1,10 +1,7 @@
-﻿using NSubstitute;
-using Shouldly;
+﻿using Shouldly;
 using System;
 using System.IO;
-using System.IO.Abstractions;
 using System.IO.Abstractions.TestingHelpers;
-using System.Threading;
 using System.Threading.Tasks;
 using Workflow.Engine.Infrastructure.PlotProviders;
 
@@ -108,7 +105,7 @@ internal class FilePlotProviderTests
     public async Task Get_WhenReadThrowsIOException_ReturnsUnreadable()
     {
         var path = Path.Combine("root", "first", "plot.json");
-        var fileSystem = FileSystemWhoseReadFails(path, new IOException("disk failure"));
+        var fileSystem = FileSystemSubstitute.WhoseReadFails(path, new IOException("disk failure"));
 
         var result = await new FilePlotProvider(fileSystem).Get(path);
 
@@ -123,7 +120,7 @@ internal class FilePlotProviderTests
     public async Task Get_WhenReadThrowsUnexpectedException_ReturnsExceptionError()
     {
         var path = Path.Combine("root", "first", "plot.json");
-        var fileSystem = FileSystemWhoseReadFails(path, new InvalidOperationException("unexpected"));
+        var fileSystem = FileSystemSubstitute.WhoseReadFails(path, new InvalidOperationException("unexpected"));
 
         var result = await new FilePlotProvider(fileSystem).Get(path);
 
@@ -131,16 +128,19 @@ internal class FilePlotProviderTests
         var error = result.UnwrapLeft();
         error.Code.ShouldBe("error-exception");
         error.Message.ShouldBe("unexpected");
+        error.Context.ShouldBe(path);
     }
 
-    private static IFileSystem FileSystemWhoseReadFails(string path, Exception exception)
+    [TestCase("", TestName = "Get_WhenPathIsEmpty_ReturnsNotFound")]
+    [TestCase("   ", TestName = "Get_WhenPathIsWhitespace_ReturnsNotFound")]
+    [TestCase(null, TestName = "Get_WhenPathIsNull_ReturnsNotFound")]
+    public async Task Get_WhenPathIsBlank_ReturnsNotFound(string path)
     {
-        var file = Substitute.For<IFile>();
-        file.Exists(path).Returns(true);
-        file.ReadAllTextAsync(path, Arg.Any<CancellationToken>()).Returns(Task.FromException<string>(exception));
+        var result = await _sut.Get(path);
 
-        var fileSystem = Substitute.For<IFileSystem>();
-        fileSystem.File.Returns(file);
-        return fileSystem;
+        result.IsLeft.ShouldBeTrue();
+        var error = result.UnwrapLeft();
+        error.Code.ShouldBe("error-plot-file-not-found");
+        error.Context.ShouldBe(path);
     }
 }
