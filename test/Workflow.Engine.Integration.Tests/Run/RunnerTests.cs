@@ -505,9 +505,10 @@ internal class RunnerTests
     }
 
     [Test]
-    public async Task Run_WhenChaptersProviderReturnsNullChapters_ReturnsExceptionError()
+    public async Task Run_WhenChaptersProviderReturnsDefaultEither_ReturnsExceptionError()
     {
-        // TinyFp rejects Either.Right(null), so the closest a provider can get to "no chapters" is a default Either.
+        // TinyFp rejects Either.Right(null), so the closest a provider can get to "no chapters" is a default Either
+        // (a Left whose error is null).
         var sut = new Runner<ExecutionContext>(
             new StubChaptersProvider<ExecutionContext>(default(Either<Error, LoadedChapters<ExecutionContext>>)));
 
