@@ -2,6 +2,7 @@
 using System;
 using System.IO;
 using System.IO.Abstractions.TestingHelpers;
+using System.Text.Json;
 using System.Threading.Tasks;
 using Workflow.Engine.Infrastructure.PlotProviders;
 
@@ -87,6 +88,35 @@ internal class FilePlotProviderTests
         error.Context.ShouldBe(path);
     }
 
+    [TestCase("[\"A\",]", TestName = "Get_WhenJsonHasTrailingComma_KeepsJsonExceptionInStackTrace")]
+    [TestCase("{\"chapters\":[\"A\"]}", TestName = "Get_WhenJsonIsObject_KeepsJsonExceptionInStackTrace")]
+    public async Task Get_WhenJsonIsMalformed_KeepsJsonExceptionInStackTrace(string content)
+    {
+        var path = Path.Combine("root", "first", "plot.json");
+        _fileSystem.AddFile(path, new MockFileData(content));
+
+        var result = await _sut.Get(path);
+
+        result.IsLeft.ShouldBeTrue();
+        var error = result.UnwrapLeft();
+        error.Code.ShouldBe("error-plot-file-invalid");
+        error.StackTrace.ShouldContain(nameof(JsonException));
+    }
+
+    [Test]
+    public async Task Get_WhenJsonIsNull_HasNoStackTrace()
+    {
+        var path = Path.Combine("root", "first", "plot.json");
+        _fileSystem.AddFile(path, new MockFileData("null"));
+
+        var result = await _sut.Get(path);
+
+        result.IsLeft.ShouldBeTrue();
+        var error = result.UnwrapLeft();
+        error.Code.ShouldBe("error-plot-file-invalid");
+        error.StackTrace.ShouldBeEmpty();
+    }
+
     [Test]
     public async Task Get_WhenPathIsDirectory_ReturnsNotFound()
     {
@@ -114,6 +144,7 @@ internal class FilePlotProviderTests
         error.Code.ShouldBe("error-plot-file-unreadable");
         error.Message.ShouldContain(path);
         error.Context.ShouldBe(path);
+        error.StackTrace.ShouldContain("disk gone");
     }
 
     [Test]

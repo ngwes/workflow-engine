@@ -99,6 +99,7 @@ internal class FileSourceCodeProviderTests
         error.Code.ShouldBe("error-source-code-file-unreadable");
         error.Message.ShouldContain(path);
         error.Context.ShouldBe(path);
+        error.StackTrace.ShouldContain("disk gone");
     }
 
     [Test]

@@ -33,7 +33,7 @@ public class FileSourceCodeProvider(IFileSystem fileSystem) : ISourceCodeProvide
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return Either<Error, string>.Left(UnreadableSourceCodeFileError.WithMessage($"Source code file is unreadable: {sourceCodePath}").WithContext(sourceCodePath));
+            return Either<Error, string>.Left(UnreadableSourceCodeFileError.WithMessage($"Source code file is unreadable: {sourceCodePath}").WithContext(sourceCodePath).WithStackTrace(ex.ToString()));
         }
         catch (Exception ex)
         {

@@ -29,13 +29,13 @@ public class FilePlotProvider(IFileSystem fileSystem) : IPlotProvider
                 ? Invalid(plotPath)
                 : Either<Error, Plot>.Right(Plot.WithChapters(chapters));
         }
-        catch (JsonException)
+        catch (JsonException ex)
         {
-            return Invalid(plotPath);
+            return Invalid(plotPath, ex);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return Either<Error, Plot>.Left(UnreadablePlotFileError.WithMessage($"Plot file is unreadable: {plotPath}").WithContext(plotPath));
+            return Either<Error, Plot>.Left(UnreadablePlotFileError.WithMessage($"Plot file is unreadable: {plotPath}").WithContext(plotPath).WithStackTrace(ex.ToString()));
         }
         catch (Exception ex)
         {
@@ -43,6 +43,6 @@ public class FilePlotProvider(IFileSystem fileSystem) : IPlotProvider
         }
     }
 
-    private static Either<Error, Plot> Invalid(string plotPath)
-        => Either<Error, Plot>.Left(InvalidPlotFileError.WithMessage($"Plot file is invalid: {plotPath}").WithContext(plotPath));
+    private static Either<Error, Plot> Invalid(string plotPath, Exception cause = null)
+        => Either<Error, Plot>.Left(InvalidPlotFileError.WithMessage($"Plot file is invalid: {plotPath}").WithContext(plotPath).WithStackTrace(cause?.ToString() ?? string.Empty));
 }
