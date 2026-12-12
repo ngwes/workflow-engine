@@ -611,6 +611,14 @@ internal class RunnerTests
 
         results.ShouldAllBe(r => r.IsRight && r.Unwrap().ExecutionMemory.ContainsKey("Compiled"));
         compiler.LoadContexts.Select(loadContext => loadContext.Name).Distinct().Count().ShouldBe(20);
+
+        for (var i = 0; compiler.LoadContexts.Any(loadContext => loadContext.Reference.IsAlive) && i < 10; i++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+
+        compiler.LoadContexts.ShouldAllBe(loadContext => !loadContext.Reference.IsAlive);
     }
 
     [Test]
@@ -625,7 +633,16 @@ internal class RunnerTests
 
         result.IsRight.ShouldBeTrue();
         result.Unwrap().ExecutionMemory.Keys.ShouldContain("Compiled");
-        compiler.LoadContexts.ShouldHaveSingleItem().Unloaded.ShouldBeTrue();
+        var loadContext = compiler.LoadContexts.ShouldHaveSingleItem();
+        loadContext.Unloaded.ShouldBeTrue();
+
+        for (var i = 0; loadContext.Reference.IsAlive && i < 10; i++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+
+        loadContext.Reference.IsAlive.ShouldBeFalse();
     }
 
     private string AddPlot(params string[] chapterNames)
@@ -636,6 +653,8 @@ internal class RunnerTests
         return plotPath;
     }
 
+    // The chapter is synchronous: when Run returns no compiled code is left on the stack, so a test can
+    // check right away that the run's load context is collected.
     private string AddCompiledChapter()
     {
         var chapterPath = Path.Combine("root", "chapters", "compiledChapter.cs");
