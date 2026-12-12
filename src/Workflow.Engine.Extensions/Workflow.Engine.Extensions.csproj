@@ -6,8 +6,11 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.16" />
-    <PackageReference Include="Workflow.Engine" Version="1.1.0" />
-    <PackageReference Include="Workflow.Engine.Infrastructure" Version="1.1.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Workflow.Engine\Workflow.Engine.csproj" />
+    <ProjectReference Include="..\Workflow.Engine.Infrastructure\Workflow.Engine.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

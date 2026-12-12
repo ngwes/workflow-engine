@@ -1,5 +1,7 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
+using NSubstitute;
 using Shouldly;
+using System.IO.Abstractions;
 using Workflow.Engine.ChaptersProvider;
 using Workflow.Engine.Compilation;
 using Workflow.Engine.Extensions.Initialization;
@@ -77,5 +79,44 @@ internal class InitializationExtensionsTests
         });
     }
 
+    [Test]
+    public void AddWorkflowEngine_WhenFileSystemAlreadyRegistered_KeepsIt()
+    {
+        var mock = Substitute.For<IFileSystem>();
+        _sut.AddSingleton(mock);
+
+        _sut.AddWorkflowEngine<TestContext>();
+
+        var sp = _sut.BuildServiceProvider();
+        sp.GetRequiredService<IFileSystem>().ShouldBeSameAs(mock);
+    }
+
+    [Test]
+    public void AddFileScopedWorkflowEngine_ForTwoContexts_RegistersSharedServicesOnce()
+    {
+        var services = _sut;
+
+        services.AddFileScopedWorkflowEngine<TestContext>();
+        services.AddFileScopedWorkflowEngine<OtherContext>();
+
+        services.Count(d => d.ServiceType == typeof(ICompiler)).ShouldBe(1);
+        services.Count(d => d.ServiceType == typeof(IPlotProvider)).ShouldBe(1);
+    }
+
+    [Test]
+    public void AddCustomScopedWorkflowEngine_AfterFileScoped_CustomProvidersWin()
+    {
+        var customPlot = Substitute.For<IPlotProvider>();
+        var customSourceCode = Substitute.For<ISourceCodeProvider>();
+        _sut.AddFileScopedWorkflowEngine<TestContext>();
+
+        _sut.AddCustomScopedWorkflowEngine<TestContext>(customPlot, customSourceCode);
+
+        var sp = _sut.BuildServiceProvider();
+        sp.GetRequiredService<IPlotProvider>().ShouldBeSameAs(customPlot);
+    }
+
     private class TestContext { }
+
+    private class OtherContext { }
 }
