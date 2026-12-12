@@ -101,11 +101,11 @@ internal class FilePlotProviderTests
         error.Context.ShouldBe(path);
     }
 
-    [Test]
-    public async Task Get_WhenReadThrowsIOException_ReturnsUnreadable()
+    [TestCaseSource(typeof(FileSystemSubstitute), nameof(FileSystemSubstitute.UnreadableExceptions))]
+    public async Task Get_WhenReadThrowsUnreadableException_ReturnsUnreadable(Exception exception)
     {
         var path = Path.Combine("root", "first", "plot.json");
-        var fileSystem = FileSystemSubstitute.WhoseReadFails(path, new IOException("disk failure"));
+        var fileSystem = FileSystemSubstitute.WhoseReadFails(path, exception);
 
         var result = await new FilePlotProvider(fileSystem).Get(path);
 

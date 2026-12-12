@@ -86,11 +86,11 @@ internal class FileSourceCodeProviderTests
         error.Context.ShouldBe(path);
     }
 
-    [Test]
-    public async Task Get_WhenReadThrowsUnauthorizedAccess_ReturnsUnreadable()
+    [TestCaseSource(typeof(FileSystemSubstitute), nameof(FileSystemSubstitute.UnreadableExceptions))]
+    public async Task Get_WhenReadThrowsUnreadableException_ReturnsUnreadable(Exception exception)
     {
         var path = Path.Combine("root", "first", "source.cs");
-        var fileSystem = FileSystemSubstitute.WhoseReadFails(path, new UnauthorizedAccessException("denied"));
+        var fileSystem = FileSystemSubstitute.WhoseReadFails(path, exception);
 
         var result = await new FileSourceCodeProvider(fileSystem).Get(path);
 
