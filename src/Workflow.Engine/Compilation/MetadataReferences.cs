@@ -24,7 +24,14 @@ internal static class MetadataReferences
 
     internal static unsafe Either<Error, MetadataReference> FromAssembly(Assembly assembly)
     {
-        if (!assembly.IsDynamic && !string.IsNullOrEmpty(assembly.Location))
+        if (assembly.IsDynamic)
+        {
+            return Either<Error, MetadataReference>.Left(
+                InvalidReferenceError.WithMessage(
+                    $"Assembly '{assembly.GetName().Name}' cannot be referenced: it is dynamic"));
+        }
+
+        if (!string.IsNullOrEmpty(assembly.Location))
         {
             return Either<Error, MetadataReference>.Right(MetadataReference.CreateFromFile(assembly.Location));
         }
@@ -37,7 +44,7 @@ internal static class MetadataReferences
 
         return Either<Error, MetadataReference>.Left(
             InvalidReferenceError.WithMessage(
-                $"Assembly '{assembly.GetName().Name}' cannot be referenced: it is dynamic, or it has neither a file location nor raw metadata"));
+                $"Assembly '{assembly.GetName().Name}' cannot be referenced: it has neither a file location nor raw metadata"));
     }
 
     internal static Either<Error, MetadataReference[]> FromTypes(IEnumerable<Type> types)

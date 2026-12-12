@@ -46,6 +46,17 @@ internal class MetadataReferencesTests
         var result = MetadataReferences.FromTypes([assembly.GetType("InMemoryType")]);
 
         result.IsRight.ShouldBeTrue();
+
+        var consumer = CSharpCompilation.Create(
+            "MetadataReferencesTests.Consumer",
+            [CSharpSyntaxTree.ParseText("public class Consumer { public InMemoryType Value; }")],
+            [.. MetadataReferences.Defaults.Unwrap(), .. result.Unwrap()],
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+        using var stream = new MemoryStream();
+        consumer.Emit(stream).Diagnostics
+            .Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
+            .ShouldBeEmpty();
     }
 
     [Test]

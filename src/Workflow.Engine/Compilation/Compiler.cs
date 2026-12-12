@@ -43,25 +43,16 @@ public class Compiler : ICompiler
                                          .OrElse(NoErrorFound));
 
     private static Either<Error, CSharpCompilation> GenerateCode(string[] source, MetadataReference[] externalMetadataReference)
-    {
-        var defaults = MetadataReferences.Defaults;
-
-        if (defaults.IsLeft)
-        {
-            return Either<Error, CSharpCompilation>.Left(defaults.UnwrapLeft());
-        }
-
-        var syntaxTrees = source
-            .Select(_ => SourceText.From(_))
-            .Select(_ => SyntaxFactory.ParseSyntaxTree(_, DefaultOptions));
-
-        return Either<Error, CSharpCompilation>.Right(
-            CSharpCompilation.Create(null,
-                                     syntaxTrees,
-                                     [.. defaults.Unwrap(), .. externalMetadataReference],
-                                     new CSharpCompilationOptions(
-                                         OutputKind.DynamicallyLinkedLibrary,
-                                         optimizationLevel: OptimizationLevel.Release,
-                                         assemblyIdentityComparer: DesktopAssemblyIdentityComparer.Default)));
-    }
+        => MetadataReferences.Defaults
+        .Map(defaults => source
+                         .Select(_ => SourceText.From(_))
+                         .Select(_ => SyntaxFactory.ParseSyntaxTree(_, DefaultOptions))
+                         .Map(syntaxTrees => CSharpCompilation
+                                              .Create(null,
+                                                      syntaxTrees,
+                                                      [.. defaults, .. externalMetadataReference],
+                                                      new CSharpCompilationOptions(
+                                                          OutputKind.DynamicallyLinkedLibrary,
+                                                          optimizationLevel: OptimizationLevel.Release,
+                                                          assemblyIdentityComparer: DesktopAssemblyIdentityComparer.Default))));
 }
