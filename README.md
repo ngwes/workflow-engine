@@ -99,6 +99,7 @@ A compiled chapter must meet these rules:
 using Microsoft.Extensions.DependencyInjection;
 using Workflow.Engine.Extensions.Initialization;
 using Workflow.Engine.Run;
+using MyApp;
 
 var services = new ServiceCollection();
 services.AddFileScopedWorkflowEngine<OrderContext>();
@@ -108,7 +109,7 @@ var runner = provider.GetRequiredService<IRunner<OrderContext>>();
 
 var result = await runner.Run(
     "plot.json",
-    [new ChargePayment()],          // built-in chapters (optional overload)
+    [new ChargePayment()],          // built-in chapters: your own IChapter<OrderContext> classes (optional overload)
     [typeof(OrderContext)],         // external types: their assemblies are referenced by the compiler
     "chapters/ValidateOrder.cs");   // params: source files to compile
 
@@ -167,8 +168,8 @@ Selection rules:
 |---|---|
 | Plot file missing | `Left`, code `error-plot-file-not-found` |
 | Source file missing, or a `null` source path | `Left`, code `error-source-code-file-not-found` |
-| `externalTypes` contains `null`, or a type whose assembly cannot be referenced (dynamic, or with neither a file location nor in-memory metadata) | `Left`, code `error-invalid-reference`. `Message` names the type. |
-| Compilation fails | `Left`, code `error-compile-rules`. `Message` lists every compiler error, one per line, ordered by file and position. Each line starts with the source file path (or `source<N>.cs` when no path is given). `Context` holds the same lines as a `string[]`. |
+| `externalTypes` contains `null`, or a type whose assembly cannot be referenced (dynamic, or with neither a file location nor in-memory metadata) | `Left`, code `error-invalid-reference`. For a type whose assembly cannot be referenced, `Message` names the type. |
+| Compilation fails | `Left`, code `error-compile-rules`. `Message` lists every compiler error, one per line, ordered by file path (ordinal comparison) and then by position. Each line starts with the source file path (or `source<N>.cs` when no path is given). `Context` holds the same lines as a `string[]`. |
 | Two or more chapters share a name in the plot | `Left`, code `error-ambiguous-chapter`. `Message` lists their full type names. |
 | A compiled chapter cannot be instantiated (e.g. its constructor throws) | `Left`, code `error-chapter-instantiation`. `Message` holds the type name and the reason. |
 | A chapter returns `Left(error)` | `Left(error)`. If the chapter did not set `Context`, it is set to the context the chapter received. |
@@ -242,6 +243,8 @@ public interface ISourceCodeProvider
     Task<Either<Error, string[]>> Get(params string[] sourceCodesPaths);
 }
 ```
+
+`ISourceCodeProvider.Get` must return one source per path, in the same order: the paths label the compiler errors. Returning more sources than paths makes the run fail with `error-exception`.
 
 Build plots with `Plot.WithChapters(string[])` or `plot.WithChapter(string)`.
 
