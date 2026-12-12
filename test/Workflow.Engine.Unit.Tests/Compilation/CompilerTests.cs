@@ -118,6 +118,7 @@ internal class CompilerTests
             }
             """;
         var pluginHost = new PluginHostLoadContext(typeof(CompilerTests).Assembly.Location);
+        IDisposable compiled = null;
 
         try
         {
@@ -127,16 +128,15 @@ internal class CompilerTests
             var compiler = Activator.CreateInstance(engine.GetType("Workflow.Engine.Compilation.Compiler")!)!;
             var result = compiler.GetType().GetMethod("Compile")!.Invoke(compiler, [new[] { source }, Type.EmptyTypes, null])!;
             result.GetType().GetProperty("IsRight")!.GetValue(result).ShouldBe(true);
-            var compiled = result.GetType().GetMethod("Unwrap", Type.EmptyTypes)!.Invoke(result, null)!;
+            compiled = (IDisposable)result.GetType().GetMethod("Unwrap", Type.EmptyTypes)!.Invoke(result, null)!;
             var assembly = (Assembly)compiled.GetType().GetProperty("Assembly")!.GetValue(compiled)!;
             var pluginChapterInterface = engine.GetType("Workflow.Engine.Chapters.IChapter`1")!.MakeGenericType(typeof(object));
 
             pluginChapterInterface.IsAssignableFrom(assembly.GetType("PluginChapter")).ShouldBeTrue();
-
-            ((IDisposable)compiled).Dispose();
         }
         finally
         {
+            compiled?.Dispose();
             pluginHost.Unload();
         }
     }
