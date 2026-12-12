@@ -13,6 +13,7 @@ using Workflow.Engine.Infrastructure.PlotProviders;
 using Workflow.Engine.Infrastructure.SourceCodeProviders;
 using Workflow.Engine.Integration.Tests.Run;
 using Workflow.Engine.Models;
+using Workflow.Engine.Run;
 using Workflow.Engine.TestSupport;
 
 namespace Workflow.Engine.Integration.Tests.Chapters;
@@ -144,6 +145,19 @@ internal class ChaptersProviderEnricherTests
 
         result.IsLeft.ShouldBeTrue();
         result.UnwrapLeft().Code.ShouldBe("error-exception");
+        owner.Disposed.ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task Run_AfterSuccessfulRun_DisposesInnerSetOwnerThroughEnrichedSet()
+    {
+        var owner = new RecordingDisposable();
+        var inner = new StubChaptersProvider(new LoadedChapters<ExecutionContext>([new NoOpChapter()], owner));
+        var runner = new Runner<ExecutionContext>(new ChaptersProviderEnricher<ExecutionContext>(inner, _enricher));
+
+        var result = await runner.Run("plot.json", [typeof(ExecutionContext)]);
+
+        result.IsRight.ShouldBeTrue();
         owner.Disposed.ShouldBeTrue();
     }
 

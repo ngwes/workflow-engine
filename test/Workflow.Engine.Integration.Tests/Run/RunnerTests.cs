@@ -533,6 +533,37 @@ internal class RunnerTests
         owner.Disposed.ShouldBeTrue();
     }
 
+    [Test]
+    public async Task Run_DisposesLoadedChapters_AfterSuccessfulRun()
+    {
+        var owner = new RecordingDisposable();
+        var sut = new Runner<ExecutionContext>(
+            new StubChaptersProvider<ExecutionContext>(
+                Either<Error, LoadedChapters<ExecutionContext>>.Right(
+                    new LoadedChapters<ExecutionContext>([new ReplacingChapter()], owner))));
+
+        var result = await sut.Run("plot.json", [typeof(ExecutionContext)]);
+
+        result.IsRight.ShouldBeTrue();
+        owner.Disposed.ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task Run_DisposesLoadedChapters_WhenChapterReturnsLeft()
+    {
+        var owner = new RecordingDisposable();
+        var sut = new Runner<ExecutionContext>(
+            new StubChaptersProvider<ExecutionContext>(
+                Either<Error, LoadedChapters<ExecutionContext>>.Right(
+                    new LoadedChapters<ExecutionContext>([new ErrorCausingChapter()], owner))));
+
+        var result = await sut.Run("plot.json", [typeof(ExecutionContext)]);
+
+        result.IsLeft.ShouldBeTrue();
+        result.UnwrapLeft().Code.ShouldBe("error-from-chapter");
+        owner.Disposed.ShouldBeTrue();
+    }
+
     private string AddPlot(params string[] chapterNames)
     {
         var plotPath = Path.Combine("root", "plot", "plot.json");
