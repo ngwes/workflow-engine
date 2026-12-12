@@ -2,6 +2,7 @@
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
+    <Description>Optional Microsoft.Extensions.DependencyInjection registration helpers for Workflow.Engine.</Description>
   </PropertyGroup>
 
   <ItemGroup>
