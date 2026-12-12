@@ -24,13 +24,14 @@ public class Compiler : ICompiler
     public Either<Error, Assembly> Compile(string[] source, MetadataReference[] externalMetadataReference)
     => Using(new MemoryStream(),
             peStream => GenerateCode(source, externalMetadataReference)
-                            .Emit(peStream)
-                            .ToOption(_ => _.Success)
-                            .Match(HandleCompilingError,
-                                    () => peStream.Tee(_ => _.Seek(0, SeekOrigin.Begin))
-                                          .Map(_ => _.ToArray())
-                                          .Map(_ => Assembly.Load(_))
-                                          .Map(_ => Prelude.Right<Error, Assembly>(_))));
+                            .Bind(compilation => compilation
+                                .Emit(peStream)
+                                .ToOption(_ => _.Success)
+                                .Match(HandleCompilingError,
+                                        () => peStream.Tee(_ => _.Seek(0, SeekOrigin.Begin))
+                                              .Map(_ => _.ToArray())
+                                              .Map(_ => Assembly.Load(_))
+                                              .Map(_ => Prelude.Right<Error, Assembly>(_)))));
 
     private static Either<Error, Assembly> HandleCompilingError(EmitResult emitResult)
         => ErrorCompileRules.WithMessage(emitResult
@@ -41,16 +42,26 @@ public class Compiler : ICompiler
                                          .Map(_ => _.GetMessage())
                                          .OrElse(NoErrorFound));
 
-    private static CSharpCompilation GenerateCode(string[] source, MetadataReference[] externalMetadataReference)
-        => source
-        .Select(_ => SourceText.From(_))
-        .Select(_ => SyntaxFactory.ParseSyntaxTree(_, DefaultOptions))
-        .Map(syntaxTrees => CSharpCompilation
-                             .Create(null,
+    private static Either<Error, CSharpCompilation> GenerateCode(string[] source, MetadataReference[] externalMetadataReference)
+    {
+        var defaults = MetadataReferences.Defaults;
+
+        if (defaults.IsLeft)
+        {
+            return Either<Error, CSharpCompilation>.Left(defaults.UnwrapLeft());
+        }
+
+        var syntaxTrees = source
+            .Select(_ => SourceText.From(_))
+            .Select(_ => SyntaxFactory.ParseSyntaxTree(_, DefaultOptions));
+
+        return Either<Error, CSharpCompilation>.Right(
+            CSharpCompilation.Create(null,
                                      syntaxTrees,
-                                     [.. References, .. externalMetadataReference],
+                                     [.. defaults.Unwrap(), .. externalMetadataReference],
                                      new CSharpCompilationOptions(
                                          OutputKind.DynamicallyLinkedLibrary,
                                          optimizationLevel: OptimizationLevel.Release,
                                          assemblyIdentityComparer: DesktopAssemblyIdentityComparer.Default)));
+    }
 }

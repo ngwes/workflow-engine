@@ -53,9 +53,8 @@ public class ChaptersProvider<T>(
                                    .AsTask()));
 
     private Either<Error, Assembly> Compile(string[] sources, Type[] externalTypes)
-        => externalTypes.Any(type => type is null)
-        ? Either<Error, Assembly>.Left(InvalidReferenceError.WithMessage("externalTypes contains a null element"))
-        : compiler.Compile(sources, externalTypes.ToMetadataReferences());
+        => MetadataReferences.FromTypes(externalTypes)
+        .Bind(references => compiler.Compile(sources, references));
 
     private static Either<Error, LoadedChapters<T>> Select(
         Plot plot,
