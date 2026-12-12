@@ -469,6 +469,25 @@ internal class RunnerTests
     }
 
     [Test]
+    public async Task Run_WhenEnrichedChapterReturnsLeftWithoutContext_ErrorContextIncludesIntroduction()
+    {
+        var enricher = new ChaptersEnricher<CounterStruct>(
+            () => [c => Either<Error, CounterStruct>.Right(new CounterStruct { N = c.N + 1 }).AsTask()],
+            () => []);
+        var sut = new Runner<CounterStruct>(
+            new ChaptersProviderEnricher<CounterStruct>(
+                new StubChaptersProvider<CounterStruct>(
+                    Either<Error, LoadedChapters<CounterStruct>>.Right(new LoadedChapters<CounterStruct>([new FailingCounterChapter()]))),
+                enricher));
+
+        var result = await sut.Run("plot.json", [typeof(CounterStruct)]);
+
+        result.IsLeft.ShouldBeTrue();
+        result.UnwrapLeft().Code.ShouldBe("failing-counter");
+        ((CounterStruct)result.UnwrapLeft().Context).N.ShouldBe(1);
+    }
+
+    [Test]
     public async Task Run_WhenChaptersProviderThrows_ReturnsExceptionError()
     {
         var sut = new Runner<ExecutionContext>(new ThrowingChaptersProvider());
