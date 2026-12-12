@@ -9,7 +9,7 @@ You write each step (a *chapter*) as a plain C# class in a `.cs` file. You list 
 3. instantiates the chapters,
 4. runs the ones named in the plot, in plot order, over a shared context object.
 
-Failures never escape as exceptions. Every run returns `Either<Error, T>` (from [TinyFp](https://www.nuget.org/packages/tiny-fp)). The steps are chained with [PipelineFp](https://www.nuget.org/packages/pipeline-fp).
+Errors are values, not exceptions: every run returns `Either<Error, T>` (from [TinyFp](https://www.nuget.org/packages/tiny-fp)). The steps are chained with [PipelineFp](https://www.nuget.org/packages/pipeline-fp).
 
 This lets you change a workflow (add, remove or reorder steps, or edit their logic) by editing files, with no redeploy.
 
@@ -157,11 +157,13 @@ Selection rules:
 |---|---|
 | Plot file missing | `Left`, code `error-plot-file-not-found` |
 | Source file missing | `Left`, code `error-source-code-file-not-found` |
-| Compilation fails | `Left`, code `error-compile-rules`. `Message` holds the first compiler error. |
-| A chapter returns `Left(error)` | `Left(error)`, with `Context` set to the context at the point of failure |
-| A chapter throws | `Left`, code `error-exception`, with the exception's `Message` and `StackTrace`, and `Context` set to the current context |
+| Compilation fails | `Left`, code `error-compile-rules`. `Message` holds one of the compiler errors. |
+| A chapter returns `Left(error)` | `Left(error)`, with `Context` set to the context instance created for the run (overwriting any `Context` the chapter set) |
+| A chapter throws | `Left`, code `error-exception`, with the exception's `Message` and `StackTrace`, and `Context` set to the context instance created for the run |
 
 The error codes are exposed as constants in `Workflow.Engine.Constants.Errors`.
+
+> The `Context` attached to an error is the instance passed to the first chapter. It reflects the state at the point of failure only if chapters mutate that instance in place, rather than returning a new one.
 
 ## Introductions and epilogues (enrichment)
 
@@ -233,7 +235,7 @@ Compiled chapters can use these assemblies out of the box:
 - `System.Text.Json`
 - TinyFp, PipelineFp and `Workflow.Engine`
 
-Every other assembly must be brought in by passing one of its types in `externalTypes`. Each compiled assembly is loaded into the default `AssemblyLoadContext` and cannot be unloaded, so in long-running processes that run often, cache the chapters (e.g. call `IChaptersProvider<T>.Get` once and reuse the result).
+Every other assembly must be brought in by passing one of its types in `externalTypes`. Every call to `Run` recompiles the sources and loads a new assembly with `Assembly.Load(byte[])`, which cannot be unloaded. Keep this in mind for long-running processes that run workflows often.
 
 ## Building and testing
 
