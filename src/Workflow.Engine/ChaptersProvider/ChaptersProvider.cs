@@ -48,25 +48,44 @@ public class ChaptersProvider<T>(
         string[] sourceCodePaths)
         => sourceCodeProvider.Get(sourceCodePaths)
         .BindAsync(sources => plotProvider.Get(plotPath)
-        .BindAsync(plot => Compile(sources, externalTypes)
-                                   .Bind(assembly => Select(plot, assembly, builtInChapters))
+        .BindAsync(plot => compiler.Compile(sources, externalTypes, sourceCodePaths)
+                                   .Bind(compiledAssembly => SelectOrUnload(plot, compiledAssembly, builtInChapters))
                                    .AsTask()));
 
-    private Either<Error, Assembly> Compile(string[] sources, Type[] externalTypes)
-        => externalTypes.Any(type => type is null)
-        ? Either<Error, Assembly>.Left(InvalidReferenceError.WithMessage("externalTypes contains a null element"))
-        : compiler.Compile(sources, externalTypes.ToMetadataReferences());
+    // The compiled assembly is unloaded here unless a LoadedChapters takes ownership of it.
+    private static Either<Error, LoadedChapters<T>> SelectOrUnload(
+        Plot plot,
+        CompiledAssembly compiledAssembly,
+        IChapter<T>[] builtInChapters)
+    {
+        try
+        {
+            var selected = Select(plot, compiledAssembly, builtInChapters);
+
+            if (selected.IsLeft)
+            {
+                compiledAssembly.Dispose();
+            }
+
+            return selected;
+        }
+        catch
+        {
+            compiledAssembly.Dispose();
+            throw;
+        }
+    }
 
     private static Either<Error, LoadedChapters<T>> Select(
         Plot plot,
-        Assembly assembly,
+        CompiledAssembly compiledAssembly,
         IChapter<T>[] builtInChapters)
     {
         var names = plot.Chapters
                         .Where(name => name is not null)
                         .ToHashSet();
 
-        var compiled = assembly.ExportedTypes
+        var compiled = compiledAssembly.Assembly.ExportedTypes
                                .Where(type => typeof(IChapter<T>).IsAssignableFrom(type)
                                               && !type.IsAbstract
                                               && !type.IsInterface
@@ -115,7 +134,8 @@ public class ChaptersProvider<T>(
         return Either<Error, LoadedChapters<T>>.Right(
             new LoadedChapters<T>([.. plot.Chapters
                                           .Where(name => name is not null && chaptersByName.ContainsKey(name))
-                                          .Select(name => chaptersByName[name])]));
+                                          .Select(name => chaptersByName[name])],
+                                  owner: compiledAssembly));
     }
 
     private static Either<Error, IChapter<T>> Instantiate(Type type)

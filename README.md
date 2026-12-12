@@ -79,7 +79,7 @@ A compiled chapter must meet these rules:
 
 - It is `public`, non-abstract, and has a public parameterless constructor. It is created with `Activator.CreateInstance`.
 - It declares its own `using` directives, because no implicit or global usings are added.
-- It is parsed as **C# 12**.
+- It is parsed as **C# 14**.
 - It can reference only the default assemblies (see [Compilation references](#compilation-references)) plus the assemblies of the types you pass as `externalTypes`.
 
 ### 3. Write the plot (`plot.json`)
@@ -99,6 +99,7 @@ A compiled chapter must meet these rules:
 using Microsoft.Extensions.DependencyInjection;
 using Workflow.Engine.Extensions.Initialization;
 using Workflow.Engine.Run;
+using MyApp;
 
 var services = new ServiceCollection();
 services.AddFileScopedWorkflowEngine<OrderContext>();
@@ -108,7 +109,7 @@ var runner = provider.GetRequiredService<IRunner<OrderContext>>();
 
 var result = await runner.Run(
     "plot.json",
-    [new ChargePayment()],          // built-in chapters (optional overload)
+    [new ChargePayment()],          // built-in chapters: your own IChapter<OrderContext> classes (optional overload)
     [typeof(OrderContext)],         // external types: their assemblies are referenced by the compiler
     "chapters/ValidateOrder.cs");   // params: source files to compile
 
@@ -139,16 +140,17 @@ Runner.Run
  └─ ChaptersProvider.Get                 (short-circuits on the first Left)
      1. ISourceCodeProvider.Get(paths)   → C# source strings
      2. IPlotProvider.Get(plotPath)      → Plot
-     3. ICompiler.Compile(sources, refs) → in-memory Assembly
+     3. ICompiler.Compile(sources, externalTypes, paths)
+                                         → CompiledAssembly (own collectible load context)
      4. exported IChapter<T> types named in the plot → instances
         ∪ built-in chapters named in the plot
         → one entry per plot position         → LoadedChapters<T>
  └─ context = new T()
     for each chapter: context = await chapter.Forward(context)   (stops at the first Left)
- └─ LoadedChapters<T>.Dispose()
+ └─ LoadedChapters<T>.Dispose()           → unloads the compiled assembly
 ```
 
-`IChaptersProvider<T>.Get` returns a disposable `LoadedChapters<T>`. The runner disposes it at the end of every run. If you call `Get` yourself, dispose the result.
+`IChaptersProvider<T>.Get` returns a disposable `LoadedChapters<T>`. Disposing it unloads the assembly compiled for that call. The runner disposes it at the end of every run. If you call `Get` yourself, dispose the result. If selecting the chapters fails, `Get` unloads the compiled assembly before returning `Left`. An exception thrown while unloading never replaces the result of a run.
 
 Selection rules:
 
@@ -166,8 +168,8 @@ Selection rules:
 |---|---|
 | Plot file missing | `Left`, code `error-plot-file-not-found` |
 | Source file missing, or a `null` source path | `Left`, code `error-source-code-file-not-found` |
-| `externalTypes` contains `null` | `Left`, code `error-invalid-reference` |
-| Compilation fails | `Left`, code `error-compile-rules`. `Message` holds one of the compiler errors. |
+| `externalTypes` contains `null`, or a type whose assembly cannot be referenced (dynamic, or with neither a file location nor in-memory metadata) | `Left`, code `error-invalid-reference`. For a type whose assembly cannot be referenced, `Message` names the type. |
+| Compilation fails | `Left`, code `error-compile-rules`. `Message` lists every compiler error, one per line, ordered by file path and then by position. Paths are compared ordinally, so `source10.cs` sorts before `source2.cs`. Each line starts with the source file path, or with `source<N>.cs` when no path is given (`N` is zero-based: `source0.cs`, `source1.cs`, …). An error without a source location does not start with a path. `Context` holds the same lines as a `string[]`. |
 | Two or more chapters share a name in the plot | `Left`, code `error-ambiguous-chapter`. `Message` lists their full type names. |
 | A compiled chapter cannot be instantiated (e.g. its constructor throws) | `Left`, code `error-chapter-instantiation`. `Message` holds the type name and the reason. |
 | A chapter returns `Left(error)` | `Left(error)`. If the chapter did not set `Context`, it is set to the context the chapter received. |
@@ -242,7 +244,20 @@ public interface ISourceCodeProvider
 }
 ```
 
+`ISourceCodeProvider.Get` must return one source per path, in the same order: the paths label the compiler errors. Returning more sources than paths makes the run fail with `error-exception`.
+
 Build plots with `Plot.WithChapters(string[])` or `plot.WithChapter(string)`.
+
+You can also replace the compiler:
+
+```csharp
+public interface ICompiler
+{
+    Either<Error, CompiledAssembly> Compile(string[] sources, Type[] externalTypes, string[]? sourcePaths = null);
+}
+```
+
+Return `new CompiledAssembly(assembly, loadContext)`. Disposing it unloads `loadContext` once, if it is collectible.
 
 ## Compilation references
 
@@ -253,7 +268,13 @@ Compiled chapters can use these assemblies out of the box:
 - `System.Text.Json`
 - TinyFp and `Workflow.Engine`
 
-Every other assembly must be brought in by passing one of its types in `externalTypes`. Every call to `Run` recompiles the sources and loads a new assembly with `Assembly.Load(byte[])`, which cannot be unloaded. Keep this in mind for long-running processes that run workflows often.
+Every other assembly must be brought in by passing one of its types in `externalTypes`.
+
+Every call to `Run` compiles the sources again into a uniquely named assembly. That assembly is loaded into its own collectible `AssemblyLoadContext`, which is unloaded when the run ends. Its memory is reclaimed once nothing references the compiled types any more. Parallel runs each get their own load context.
+
+At run time, the compiled chapters bind to exactly the assemblies they were compiled against: the default references listed above and the assemblies of the types you pass in `externalTypes`. Anything else they need is resolved through the load contexts of those assemblies. This also works when `Workflow.Engine` itself lives in a custom `AssemblyLoadContext`, as in plugin hosts.
+
+Single-file published apps (`PublishSingleFile`) are supported: when an assembly has no file location, its reference is built from its in-memory metadata.
 
 ## Building and testing
 

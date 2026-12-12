@@ -18,5 +18,14 @@ public sealed class LoadedChapters<T> : IDisposable where T : new()
     public IChapter<T>[] Chapters { get; }
 
     public void Dispose()
-        => Interlocked.Exchange(ref _owner, null)?.Dispose();
+    {
+        try
+        {
+            Interlocked.Exchange(ref _owner, null)?.Dispose();
+        }
+        catch
+        {
+            // A dispose failure never replaces the run result.
+        }
+    }
 }

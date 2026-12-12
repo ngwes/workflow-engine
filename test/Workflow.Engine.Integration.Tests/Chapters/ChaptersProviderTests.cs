@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Abstractions.TestingHelpers;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Threading.Tasks;
 using TinyFp;
@@ -423,6 +424,45 @@ internal class ChaptersProviderTests
         result.UnwrapLeft().Code.ShouldBe("error-invalid-reference");
     }
 
+    [Test]
+    public async Task Get_WhenSelectionThrows_UnloadsCompiledAssembly()
+    {
+        var compiler = new TrackingCompiler(_compiler);
+        var sut = new ChaptersProvider<ExecutionContext>(new NullChaptersPlotProvider(), _sourceCodeProvider, compiler);
+        var sourcePath = AddSource(ChapterClass("CompiledChapter"));
+
+        var result = await sut.Get("plot.json", [], [typeof(ExecutionContext)], sourcePath);
+
+        result.IsLeft.ShouldBeTrue();
+        result.UnwrapLeft().Code.ShouldBe("error-exception");
+        var loadContext = compiler.LoadContexts.ShouldHaveSingleItem();
+        loadContext.Unloaded.ShouldBeTrue();
+
+        for (var i = 0; loadContext.Reference.IsAlive && i < 10; i++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+
+        loadContext.Reference.IsAlive.ShouldBeFalse();
+    }
+
+    [Test]
+    public async Task Get_WhenSelectionReturnsLeft_UnloadsCompiledAssembly()
+    {
+        var compiler = new TrackingCompiler(_compiler);
+        var sut = new ChaptersProvider<ExecutionContext>(_plotProvider, _sourceCodeProvider, compiler);
+        var plotPath = AddPlot("ThrowingCtorChapter");
+        var sourcePath = AddSource(
+            ChapterClass("ThrowingCtorChapter", "public ThrowingCtorChapter() { throw new InvalidOperationException(\"ctor-boom\"); }"));
+
+        var result = await sut.Get(plotPath, [], [typeof(ExecutionContext)], sourcePath);
+
+        result.IsLeft.ShouldBeTrue();
+        result.UnwrapLeft().Code.ShouldBe("error-chapter-instantiation");
+        compiler.LoadContexts.ShouldHaveSingleItem().Unloaded.ShouldBeTrue();
+    }
+
     private static IEnumerable<string> Names(Either<Error, LoadedChapters<ExecutionContext>> result)
         => result.Unwrap().Chapters.Select(c => c.GetType().Name);
 
@@ -470,5 +510,12 @@ internal class ChaptersProviderTests
     {
         public Task<Either<Error, Plot>> Get(string plotPath)
             => throw new TimeoutException("plot timeout");
+    }
+
+    // A Plot without a chapter list makes the selection throw after the compile has succeeded.
+    private sealed class NullChaptersPlotProvider : IPlotProvider
+    {
+        public Task<Either<Error, Plot>> Get(string plotPath)
+            => Either<Error, Plot>.Right((Plot)RuntimeHelpers.GetUninitializedObject(typeof(Plot))).AsTask();
     }
 }
