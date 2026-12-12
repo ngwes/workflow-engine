@@ -5,9 +5,9 @@ using static Workflow.Engine.Constants.Errors;
 
 namespace Workflow.Engine.Extensions;
 
-internal static class ExceptionExtensions
+public static class ExceptionExtensions
 {
-    internal static Error ToError(this Exception ex)
+    public static Error ToError(this Exception ex)
     {
         var reason = ex is TargetInvocationException { InnerException: not null } invocation
             ? invocation.InnerException

@@ -1,6 +1,10 @@
-﻿using Shouldly;
+﻿using NSubstitute;
+using Shouldly;
+using System;
 using System.IO;
+using System.IO.Abstractions;
 using System.IO.Abstractions.TestingHelpers;
+using System.Threading;
 using System.Threading.Tasks;
 using Workflow.Engine.Infrastructure.SourceCodeProviders;
 
@@ -53,5 +57,84 @@ internal class FileSourceCodeProviderTests
         var result = await _sut.Get(Path.Combine("root", "first", "second.json"));
 
         result.IsLeft.ShouldBe(true);
+    }
+
+    [Test]
+    public async Task Get_WhenSecondOfTwoMissing_ErrorNamesThatPath()
+    {
+        var existingPath = Path.Combine("root", "first", "existing.cs");
+        var missingPath = Path.Combine("root", "first", "missing.cs");
+        _fileSystem.AddFile(existingPath, new MockFileData("istruction1;"));
+
+        var result = await _sut.Get(existingPath, missingPath);
+
+        result.IsLeft.ShouldBeTrue();
+        var error = result.UnwrapLeft();
+        error.Code.ShouldBe("error-source-code-file-not-found");
+        error.Message.ShouldContain(missingPath);
+        error.Context.ShouldBe(missingPath);
+    }
+
+    [Test]
+    public async Task Get_WhenPathIsDirectory_ReturnsNotFound()
+    {
+        var path = Path.Combine("root", "first");
+        _fileSystem.AddDirectory(path);
+
+        var result = await _sut.Get(path);
+
+        result.IsLeft.ShouldBeTrue();
+        var error = result.UnwrapLeft();
+        error.Code.ShouldBe("error-source-code-file-not-found");
+        error.Context.ShouldBe(path);
+    }
+
+    [Test]
+    public async Task Get_WhenReadThrowsUnauthorizedAccess_ReturnsUnreadable()
+    {
+        var path = Path.Combine("root", "first", "source.cs");
+        var fileSystem = FileSystemWhoseReadFails(path, new UnauthorizedAccessException("denied"));
+
+        var result = await new FileSourceCodeProvider(fileSystem).Get(path);
+
+        result.IsLeft.ShouldBeTrue();
+        var error = result.UnwrapLeft();
+        error.Code.ShouldBe("error-source-code-file-unreadable");
+        error.Message.ShouldContain(path);
+        error.Context.ShouldBe(path);
+    }
+
+    [Test]
+    public async Task Get_WhenReadThrowsUnexpectedException_ReturnsExceptionError()
+    {
+        var path = Path.Combine("root", "first", "source.cs");
+        var fileSystem = FileSystemWhoseReadFails(path, new InvalidOperationException("unexpected"));
+
+        var result = await new FileSourceCodeProvider(fileSystem).Get(path);
+
+        result.IsLeft.ShouldBeTrue();
+        var error = result.UnwrapLeft();
+        error.Code.ShouldBe("error-exception");
+        error.Message.ShouldBe("unexpected");
+    }
+
+    [Test]
+    public async Task Get_WhenPathsNull_ReturnsEmpty()
+    {
+        var result = await _sut.Get(null);
+
+        result.IsRight.ShouldBeTrue();
+        result.Unwrap().ShouldBeEmpty();
+    }
+
+    private static IFileSystem FileSystemWhoseReadFails(string path, Exception exception)
+    {
+        var file = Substitute.For<IFile>();
+        file.Exists(path).Returns(true);
+        file.ReadAllTextAsync(path, Arg.Any<CancellationToken>()).Returns(Task.FromException<string>(exception));
+
+        var fileSystem = Substitute.For<IFileSystem>();
+        fileSystem.File.Returns(file);
+        return fileSystem;
     }
 }
