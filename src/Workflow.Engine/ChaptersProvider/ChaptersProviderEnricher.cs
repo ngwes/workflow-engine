@@ -21,5 +21,18 @@ public class ChaptersProviderEnricher<T>(
                                                              builtInChapters,
                                                              externalTypes,
                                                              sourceCodePaths)
-        .MapAsync(set => new LoadedChapters<T>(chaptersEnricher.Enrich(set.Chapters), owner: set)));
+        .MapAsync(Enrich));
+
+    private LoadedChapters<T> Enrich(LoadedChapters<T> set)
+    {
+        try
+        {
+            return new LoadedChapters<T>(chaptersEnricher.Enrich(set.Chapters), owner: set);
+        }
+        catch
+        {
+            set.Dispose();
+            throw;
+        }
+    }
 }

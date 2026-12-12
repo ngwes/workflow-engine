@@ -190,6 +190,32 @@ internal class ChaptersEnricherTests
         epilogueRan.ShouldBeFalse();
     }
 
+    [Test]
+    public async Task Enrich_WhenListsContainNullDelegates_IgnoresThem()
+    {
+        var sut = new ChaptersEnricher<ExecutionContext>(() => [null, FirstIntroduction], () => [null]);
+
+        var enriched = sut.Enrich([BuiltIn("FirstBuiltIn")]);
+
+        var result = await ChapterSequence.Run(new ExecutionContext(), enriched);
+
+        result.IsRight.ShouldBeTrue();
+        var memory = result.Unwrap().ExecutionMemory;
+        memory.Keys.ShouldBe(["FirstIntroduction", "FirstBuiltIn"]);
+    }
+
+    [Test]
+    public void Enrich_WhenProviderDelegatesAreNull_ReturnsOriginalInstances()
+    {
+        var sut = new ChaptersEnricher<ExecutionContext>(null, null);
+        var chapter = BuiltIn("FirstBuiltIn");
+
+        var enriched = sut.Enrich([chapter]);
+
+        enriched.Length.ShouldBe(1);
+        enriched[0].ShouldBeSameAs(chapter);
+    }
+
     private static IChapter<ExecutionContext> BuiltIn(string key)
         => new DelegateChapter(c => Either<Error, ExecutionContext>.Right(c.AddMemory(key, $"{key}Value")).AsTask());
 

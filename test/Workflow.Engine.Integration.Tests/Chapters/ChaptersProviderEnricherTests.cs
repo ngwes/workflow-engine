@@ -132,6 +132,28 @@ internal class ChaptersProviderEnricherTests
         result.UnwrapLeft().Code.ShouldBe("error-exception");
     }
 
+    [Test]
+    public async Task Get_WhenEnrichThrows_DisposesInnerSet()
+    {
+        var owner = new RecordingDisposable();
+        var inner = new StubChaptersProvider(new LoadedChapters<ExecutionContext>([new NoOpChapter()], owner));
+        var enricher = new ChaptersEnricher<ExecutionContext>(() => throw new InvalidOperationException("introductions-boom"), Epilogues);
+        var sut = new ChaptersProviderEnricher<ExecutionContext>(inner, enricher);
+
+        var result = await sut.Get("plot.json", [], []);
+
+        result.IsLeft.ShouldBeTrue();
+        result.UnwrapLeft().Code.ShouldBe("error-exception");
+        owner.Disposed.ShouldBeTrue();
+    }
+
+    private sealed class RecordingDisposable : IDisposable
+    {
+        public bool Disposed { get; private set; }
+
+        public void Dispose() => Disposed = true;
+    }
+
     private sealed class StubChaptersProvider(LoadedChapters<ExecutionContext> chapters) : IChaptersProvider<ExecutionContext>
     {
         public Task<Either<Error, LoadedChapters<ExecutionContext>>> Get(
