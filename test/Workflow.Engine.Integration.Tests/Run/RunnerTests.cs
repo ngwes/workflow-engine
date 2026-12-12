@@ -6,9 +6,11 @@ using System.IO.Abstractions.TestingHelpers;
 using System.Text.Json;
 using System.Threading.Tasks;
 using TinyFp;
+using TinyFp.Extensions;
 using Workflow.Engine.Chapters;
 using Workflow.Engine.ChaptersProvider;
 using Workflow.Engine.Compilation;
+using Workflow.Engine.Enrichment;
 using Workflow.Engine.Infrastructure.PlotProviders;
 using Workflow.Engine.Infrastructure.SourceCodeProviders;
 using Workflow.Engine.Integration.Tests.Run.Chapters;
@@ -424,6 +426,45 @@ internal class RunnerTests
                                    [typeof(CounterStruct)]);
 
         result.IsLeft.ShouldBeTrue();
+        ((CounterStruct)result.UnwrapLeft().Context).N.ShouldBe(2);
+    }
+
+    [Test]
+    public async Task Run_WhenEnrichedEpilogueReturnsLeftWithoutContext_ErrorContextIsLatestContext()
+    {
+        var enricher = new ChaptersEnricher<CounterStruct>(
+            () => [c => Either<Error, CounterStruct>.Right(new CounterStruct { N = c.N + 1 }).AsTask()],
+            () => [_ => Either<Error, CounterStruct>.Left(Error.WithCode("epilogue-failed")).AsTask()]);
+        var sut = new Runner<CounterStruct>(
+            new ChaptersProviderEnricher<CounterStruct>(
+                new StubChaptersProvider<CounterStruct>(
+                    Either<Error, LoadedChapters<CounterStruct>>.Right(new LoadedChapters<CounterStruct>([new IncrementChapter()]))),
+                enricher));
+
+        var result = await sut.Run("plot.json", [typeof(CounterStruct)]);
+
+        result.IsLeft.ShouldBeTrue();
+        result.UnwrapLeft().Code.ShouldBe("epilogue-failed");
+        ((CounterStruct)result.UnwrapLeft().Context).N.ShouldBe(2);
+    }
+
+    [Test]
+    public async Task Run_WhenEnrichedEpilogueThrows_ErrorContextIsLatestContext()
+    {
+        var enricher = new ChaptersEnricher<CounterStruct>(
+            () => [c => Either<Error, CounterStruct>.Right(new CounterStruct { N = c.N + 1 }).AsTask()],
+            () => [_ => throw new InvalidOperationException("epilogue-boom")]);
+        var sut = new Runner<CounterStruct>(
+            new ChaptersProviderEnricher<CounterStruct>(
+                new StubChaptersProvider<CounterStruct>(
+                    Either<Error, LoadedChapters<CounterStruct>>.Right(new LoadedChapters<CounterStruct>([new IncrementChapter()]))),
+                enricher));
+
+        var result = await sut.Run("plot.json", [typeof(CounterStruct)]);
+
+        result.IsLeft.ShouldBeTrue();
+        result.UnwrapLeft().Code.ShouldBe("error-exception");
+        result.UnwrapLeft().Message.ShouldBe("epilogue-boom");
         ((CounterStruct)result.UnwrapLeft().Context).N.ShouldBe(2);
     }
 

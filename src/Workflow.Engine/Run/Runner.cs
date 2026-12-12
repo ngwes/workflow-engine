@@ -52,22 +52,14 @@ public class Runner<T>(
 
             foreach (var chapter in loaded.Chapters)
             {
-                try
-                {
-                    var result = await chapter.Forward(current);
+                var result = await SafeExecution.Step(context => chapter.Forward(context), current);
 
-                    if (result.IsLeft)
-                    {
-                        var error = result.UnwrapLeft();
-                        return Either<Error, T>.Left(error.Context is null ? error.WithContext(current) : error);
-                    }
-
-                    current = result.Unwrap();
-                }
-                catch (Exception ex)
+                if (result.IsLeft)
                 {
-                    return Either<Error, T>.Left(ex.ToError().WithContext(current));
+                    return result;
                 }
+
+                current = result.Unwrap();
             }
 
             return Either<Error, T>.Right(current);
