@@ -37,37 +37,37 @@ public class Runner<T>(
         IChapter<T>[] builtInChapters,
         Type[] externalTypes,
         params string[] sourceCodePaths)
-    {
-        var chapters = await SafeExecution.TryAsync(
-            () => chaptersProvider.Get(plotPath, builtInChapters, externalTypes, sourceCodePaths));
-
-        if (chapters.IsLeft)
+        => await SafeExecution.TryAsync(async () =>
         {
-            return Either<Error, T>.Left(chapters.UnwrapLeft());
-        }
+            var chapters = await chaptersProvider.Get(plotPath, builtInChapters, externalTypes, sourceCodePaths);
 
-        var current = new T();
-
-        foreach (var chapter in chapters.Unwrap())
-        {
-            try
+            if (chapters.IsLeft)
             {
-                var result = await chapter.Forward(current);
+                return Either<Error, T>.Left(chapters.UnwrapLeft());
+            }
 
-                if (result.IsLeft)
+            var current = new T();
+
+            foreach (var chapter in chapters.Unwrap())
+            {
+                try
                 {
-                    var error = result.UnwrapLeft();
-                    return Either<Error, T>.Left(error.Context is null ? error.WithContext(current) : error);
+                    var result = await chapter.Forward(current);
+
+                    if (result.IsLeft)
+                    {
+                        var error = result.UnwrapLeft();
+                        return Either<Error, T>.Left(error.Context is null ? error.WithContext(current) : error);
+                    }
+
+                    current = result.Unwrap();
                 }
-
-                current = result.Unwrap();
+                catch (Exception ex)
+                {
+                    return Either<Error, T>.Left(ex.ToError().WithContext(current));
+                }
             }
-            catch (Exception ex)
-            {
-                return Either<Error, T>.Left(ex.ToError().WithContext(current));
-            }
-        }
 
-        return Either<Error, T>.Right(current);
-    }
+            return Either<Error, T>.Right(current);
+        });
 }

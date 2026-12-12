@@ -439,6 +439,42 @@ internal class RunnerTests
         result.UnwrapLeft().Message.ShouldBe("boom");
     }
 
+    [Test]
+    public async Task Run_WhenChapterReturnsNewInstance_ReturnsThatInstance()
+    {
+        var plotPath = AddPlot("ReplacingChapter");
+
+        var result = await _sut.Run(plotPath, [new ReplacingChapter()], [typeof(ExecutionContext)]);
+
+        result.IsRight.ShouldBeTrue();
+        result.Unwrap().ExecutionMemory["Replaced"].ShouldBe("yes");
+    }
+
+    [Test]
+    public async Task Run_WhenContextConstructorThrows_ReturnsExceptionError()
+    {
+        var sut = new Runner<ThrowingConstructorContext>(
+            new StubChaptersProvider<ThrowingConstructorContext>(Either<Error, IChapter<ThrowingConstructorContext>[]>.Right([])));
+
+        var result = await sut.Run("plot.json", [typeof(ThrowingConstructorContext)]);
+
+        result.IsLeft.ShouldBeTrue();
+        result.UnwrapLeft().Code.ShouldBe("error-exception");
+    }
+
+    [Test]
+    public async Task Run_WhenChaptersProviderReturnsNullChapters_ReturnsExceptionError()
+    {
+        // TinyFp rejects Either.Right(null), so the closest a provider can get to "no chapters" is a default Either.
+        var sut = new Runner<ExecutionContext>(
+            new StubChaptersProvider<ExecutionContext>(default(Either<Error, IChapter<ExecutionContext>[]>)));
+
+        var result = await sut.Run("plot.json", [typeof(ExecutionContext)]);
+
+        result.IsLeft.ShouldBeTrue();
+        result.UnwrapLeft().Code.ShouldBe("error-exception");
+    }
+
     private string AddPlot(params string[] chapterNames)
     {
         var plotPath = Path.Combine("root", "plot", "plot.json");
@@ -455,5 +491,20 @@ internal class RunnerTests
             Type[] externalTypes,
             params string[] sourceCodePaths)
             => throw new InvalidOperationException("boom");
+    }
+
+    private sealed class StubChaptersProvider<TContext>(Either<Error, IChapter<TContext>[]> chapters) : IChaptersProvider<TContext> where TContext : new()
+    {
+        public Task<Either<Error, IChapter<TContext>[]>> Get(
+            string plotPath,
+            IChapter<TContext>[] builtInChapters,
+            Type[] externalTypes,
+            params string[] sourceCodePaths)
+            => Task.FromResult(chapters);
+    }
+
+    private sealed class ThrowingConstructorContext
+    {
+        public ThrowingConstructorContext() => throw new InvalidOperationException("ctor boom");
     }
 }
