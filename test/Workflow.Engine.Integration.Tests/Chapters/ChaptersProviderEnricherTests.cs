@@ -1,11 +1,11 @@
-﻿using PipelineFp.Pipelines;
-using Shouldly;
+﻿using Shouldly;
 using System;
 using System.IO;
 using System.IO.Abstractions.TestingHelpers;
 using System.Threading.Tasks;
 using TinyFp;
 using TinyFp.Extensions;
+using Workflow.Engine.Chapters;
 using Workflow.Engine.ChaptersProvider;
 using Workflow.Engine.Compilation;
 using Workflow.Engine.Enrichment;
@@ -13,6 +13,8 @@ using Workflow.Engine.Infrastructure.PlotProviders;
 using Workflow.Engine.Infrastructure.SourceCodeProviders;
 using Workflow.Engine.Integration.Tests.Run;
 using Workflow.Engine.Models;
+using Workflow.Engine.Run;
+using Workflow.Engine.TestSupport;
 
 namespace Workflow.Engine.Integration.Tests.Chapters;
 
@@ -104,11 +106,9 @@ internal class ChaptersProviderEnricherTests
 
         result.IsRight.ShouldBeTrue();
 
-        var chapters = result.Unwrap();
+        var chapters = result.Unwrap().Chapters;
 
-        var pipelineResult = await Pipeline<ExecutionContext>
-           .Given(new ExecutionContext())
-           .Flow(chapters);
+        var pipelineResult = await ChapterSequence.Run(new ExecutionContext(), chapters);
 
         pipelineResult.IsRight.ShouldBeTrue();
 
@@ -118,5 +118,69 @@ internal class ChaptersProviderEnricherTests
                                          .AddMemory("Compiled", "CompiledChapterValue")
                                          .AddMemory("FirstEpilogue", "FirstEpilogueValue")
                                          .AddMemory("SecondEpilogue", "SecondEpilogueValue"));
+    }
+
+    [Test]
+    public async Task Get_WhenIntroductionsProviderThrows_ReturnsExceptionError()
+    {
+        var inner = new StubChaptersProvider(new LoadedChapters<ExecutionContext>([new NoOpChapter()]));
+        var enricher = new ChaptersEnricher<ExecutionContext>(() => throw new InvalidOperationException("introductions-boom"), Epilogues);
+        var sut = new ChaptersProviderEnricher<ExecutionContext>(inner, enricher);
+
+        var result = await sut.Get("plot.json", [], []);
+
+        result.IsLeft.ShouldBeTrue();
+        result.UnwrapLeft().Code.ShouldBe("error-exception");
+    }
+
+    [Test]
+    public async Task Get_WhenEnrichThrows_DisposesInnerSet()
+    {
+        var owner = new RecordingDisposable();
+        var inner = new StubChaptersProvider(new LoadedChapters<ExecutionContext>([new NoOpChapter()], owner));
+        var enricher = new ChaptersEnricher<ExecutionContext>(() => throw new InvalidOperationException("introductions-boom"), Epilogues);
+        var sut = new ChaptersProviderEnricher<ExecutionContext>(inner, enricher);
+
+        var result = await sut.Get("plot.json", [], []);
+
+        result.IsLeft.ShouldBeTrue();
+        result.UnwrapLeft().Code.ShouldBe("error-exception");
+        owner.Disposed.ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task Run_AfterSuccessfulRun_DisposesInnerSetOwnerThroughEnrichedSet()
+    {
+        var owner = new RecordingDisposable();
+        var inner = new StubChaptersProvider(new LoadedChapters<ExecutionContext>([new NoOpChapter()], owner));
+        var runner = new Runner<ExecutionContext>(new ChaptersProviderEnricher<ExecutionContext>(inner, _enricher));
+
+        var result = await runner.Run("plot.json", [typeof(ExecutionContext)]);
+
+        result.IsRight.ShouldBeTrue();
+        owner.Disposed.ShouldBeTrue();
+    }
+
+    private sealed class RecordingDisposable : IDisposable
+    {
+        public bool Disposed { get; private set; }
+
+        public void Dispose() => Disposed = true;
+    }
+
+    private sealed class StubChaptersProvider(LoadedChapters<ExecutionContext> chapters) : IChaptersProvider<ExecutionContext>
+    {
+        public Task<Either<Error, LoadedChapters<ExecutionContext>>> Get(
+            string plotPath,
+            IChapter<ExecutionContext>[] builtInChapters,
+            Type[] externalTypes,
+            params string[] sourceCodePaths)
+            => Either<Error, LoadedChapters<ExecutionContext>>.Right(chapters).AsTask();
+    }
+
+    private sealed class NoOpChapter : IChapter<ExecutionContext>
+    {
+        public Task<Either<Error, ExecutionContext>> Forward(ExecutionContext context)
+            => Either<Error, ExecutionContext>.Right(context).AsTask();
     }
 }

@@ -1,9 +1,9 @@
-﻿using PipelineFp.Pipelines;
-using System;
+﻿using System;
 using System.Threading.Tasks;
 using TinyFp;
 using Workflow.Engine.Chapters;
 using Workflow.Engine.ChaptersProvider;
+using Workflow.Engine.Extensions;
 using Workflow.Engine.Models;
 
 namespace Workflow.Engine.Run;
@@ -37,10 +37,31 @@ public class Runner<T>(
         IChapter<T>[] builtInChapters,
         Type[] externalTypes,
         params string[] sourceCodePaths)
-        => await chaptersProvider.Get(plotPath, builtInChapters, externalTypes, sourceCodePaths)
-        .BindAsync(_ => Pipeline<T>
-                       .Given(new T())
-                       .Flow(_,
-                            [new ErrorChapter<T>()],
-                            [new ExceptionChapter<T>()]));
+        => await SafeExecution.TryAsync(async () =>
+        {
+            var chapters = await chaptersProvider.Get(plotPath, builtInChapters, externalTypes, sourceCodePaths);
+
+            if (chapters.IsLeft)
+            {
+                return Either<Error, T>.Left(chapters.UnwrapLeft());
+            }
+
+            using var loaded = chapters.Unwrap();
+
+            var current = new T();
+
+            foreach (var chapter in loaded.Chapters)
+            {
+                var result = await SafeExecution.Step(context => chapter.Forward(context), current);
+
+                if (result.IsLeft)
+                {
+                    return result;
+                }
+
+                current = result.Unwrap();
+            }
+
+            return Either<Error, T>.Right(current);
+        });
 }

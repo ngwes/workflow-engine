@@ -19,7 +19,7 @@ public class Plot
     }
 
     public static Plot WithChapters(string[] chapters)
-        => new(chapters);
+        => new(chapters ?? []);
 
     public Plot WithChapter(string chapter)
         => new([.. Chapters.Append(chapter)]);

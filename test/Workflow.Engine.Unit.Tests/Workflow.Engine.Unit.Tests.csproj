@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
-		<TargetFramework>net8.0</TargetFramework>
+		<TargetFramework>net10.0</TargetFramework>
 
 		<IsPackable>false</IsPackable>
 		<IsTestProject>true</IsTestProject>
@@ -43,6 +43,10 @@
 		<PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
 		<PackageReference Include="Shouldly" Version="4.2.1" />
 		<PackageReference Include="System.IO.Abstractions.TestingHelpers" Version="21.2.1" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<Compile Include="..\Shared\ChapterSequence.cs" Link="TestSupport\ChapterSequence.cs" />
 	</ItemGroup>
 
 	<ItemGroup>

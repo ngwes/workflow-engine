@@ -1,13 +1,17 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
+    <Description>Optional Microsoft.Extensions.DependencyInjection registration helpers for Workflow.Engine.</Description>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="9.0.1" />
-    <PackageReference Include="Workflow.Engine" Version="1.1.0" />
-    <PackageReference Include="Workflow.Engine.Infrastructure" Version="1.1.0" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.16" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Workflow.Engine\Workflow.Engine.csproj" />
+    <ProjectReference Include="..\Workflow.Engine.Infrastructure\Workflow.Engine.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>
