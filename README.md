@@ -312,19 +312,26 @@ They use NUnit, Shouldly, NSubstitute and `System.IO.Abstractions.TestingHelpers
 
 ## Release process
 
-Versions come from git tags, through [MinVer](https://github.com/adamralph/minver). There is no version file: a commit tagged `vX.Y.Z` builds as `X.Y.Z`. An untagged commit builds as a prerelease based on the nearest tag in its history. After a release tag, the version is one patch above it, for example `1.2.2-alpha.0.6` after `v1.2.1` (`6` is the number of commits since the tag). After a prerelease tag, the tag's version is kept, with the commit count appended (for example `2.0.0-rc.1.3`).
+Versions come from git tags, through [MinVer](https://github.com/adamralph/minver). There is no version file: a commit tagged `vX.Y.Z` builds as `X.Y.Z`. An untagged commit builds as a prerelease based on the nearest tag in its history. After a release tag, the version is one patch above it, for example `1.2.2-alpha.0.6` after `v1.2.1`. After a prerelease tag, the tag's version is kept, with the height appended (for example `2.0.0-rc.1.3`). The height is the number of commits on the shortest path back to the tag.
 
 There are two GitHub Actions workflows:
 
 - `ci.yml` runs on every pull request into `development` or `main`, and on every push to `development`. It restores, builds and tests the solution in Release.
-- `release.yml` runs when a GitHub Release is published. It checks out the release tag, builds and tests the solution, packs the three packages at the tag's version, and pushes them to nuget.org. It fails if the tag is not `vMAJOR.MINOR.PATCH` (with an optional prerelease suffix), or if `Workflow.Engine` was not packed at the tag's version. It can also be started manually with an existing tag, to publish that tag again; packages already on nuget.org are skipped.
+- `release.yml` is started manually, with an existing tag as input. It checks out the tag, builds and tests the solution, and packs the three packages at the tag's version. It then creates the GitHub Release for the tag, with generated notes and marked as a prerelease when the tag has a suffix. Finally it publishes the packages to nuget.org with [trusted publishing](https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing), so no API key is stored. It fails if the tag is not `vMAJOR.MINOR.PATCH` (with an optional prerelease suffix), or if `Workflow.Engine` was not packed at the tag's version.
 
 To release:
 
 1. Merge `development` into `main`.
-2. Publish a GitHub Release tagged `vX.Y.Z` on `main`, for example with `gh release create vX.Y.Z --target main --generate-notes`.
+2. Create the tag on `main` and push it: `git fetch origin`, then `git tag vX.Y.Z origin/main` and `git push origin vX.Y.Z`.
+3. Start the release: `gh workflow run release.yml -f tag=vX.Y.Z` (or **Run workflow** in the Actions tab).
+4. Merge `main` back into `development`, so that later builds of `development` are versioned after `vX.Y.Z`.
 
-The only secret needed is `NUGET_API_KEY`.
+If the publish fails, start `release.yml` again with the same tag. An existing GitHub Release is kept, and packages already on nuget.org are skipped. Only tags from `v2.0.0` on can be released this way: older tags don't contain MinVer, so their packages are not built at the tag's version and the run fails before publishing.
+
+One-time setup:
+
+- On nuget.org, a trusted publishing policy for repository owner `ngwes`, repository `workflow-engine` and workflow file `release.yml`, with no environment. For a private repository, a new policy stays active for 7 days only, until the first successful publish makes it permanent. You can restart the 7 days from nuget.org.
+- A repository secret `NUGET_USER` with the nuget.org profile name (not the email) of the policy owner.
 
 ## License
 
