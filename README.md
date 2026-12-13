@@ -312,13 +312,19 @@ They use NUnit, Shouldly, NSubstitute and `System.IO.Abstractions.TestingHelpers
 
 ## Release process
 
-The version to publish lives in `tag.version`. There are three GitHub Actions workflows:
+Versions come from git tags, through [MinVer](https://github.com/adamralph/minver). There is no version file: a commit tagged `vX.Y.Z` builds as `X.Y.Z`. An untagged commit builds as a prerelease one patch above the latest tag, for example `1.2.2-alpha.0.6` after `v1.2.1`.
 
-- `nuget-publish.yml` runs when a pull request into `main` is closed. It builds and tests the solution, tags `v<tag.version>`, and publishes `Workflow.Engine` and `Workflow.Engine.Infrastructure` to nuget.org.
-- `publish-nuget-on-demand.yml` is started manually. It republishes the core and infrastructure packages from a given tag with a given version.
-- `publish-extensions-on-demand.yml` is started manually. It publishes `Workflow.Engine.Extensions` from a given tag with a given version.
+There are two GitHub Actions workflows:
 
-All three workflows need the `NUGET_API_KEY` secret. `nuget-publish.yml` also needs `REPO_ACCESS_USER` and `REPO_ACCESS_TOKEN` to push the tag.
+- `ci.yml` runs on every pull request into `development` or `main`, and on every push to `development`. It restores, builds and tests the solution in Release.
+- `release.yml` runs when a GitHub Release is published. It checks out the release tag, builds and tests the solution, packs the three packages at the tag's version, and pushes them to nuget.org. It fails if the packed version does not match the tag. It can also be started manually with an existing tag, to publish that tag again; packages already on nuget.org are skipped.
+
+To release:
+
+1. Merge `development` into `main`.
+2. Publish a GitHub Release tagged `vX.Y.Z` on `main`, for example with `gh release create vX.Y.Z --target main --generate-notes`.
+
+The only secret needed is `NUGET_API_KEY`.
 
 ## License
 
