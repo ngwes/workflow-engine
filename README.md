@@ -312,12 +312,12 @@ They use NUnit, Shouldly, NSubstitute and `System.IO.Abstractions.TestingHelpers
 
 ## Release process
 
-Versions come from git tags, through [MinVer](https://github.com/adamralph/minver). There is no version file: a commit tagged `vX.Y.Z` builds as `X.Y.Z`. An untagged commit builds as a prerelease one patch above the latest tag, for example `1.2.2-alpha.0.6` after `v1.2.1`.
+Versions come from git tags, through [MinVer](https://github.com/adamralph/minver). There is no version file: a commit tagged `vX.Y.Z` builds as `X.Y.Z`. An untagged commit builds as a prerelease based on the nearest tag in its history. After a release tag, the version is one patch above it, for example `1.2.2-alpha.0.6` after `v1.2.1` (`6` is the number of commits since the tag). After a prerelease tag, the tag's version is kept, with the commit count appended (for example `2.0.0-rc.1.3`).
 
 There are two GitHub Actions workflows:
 
 - `ci.yml` runs on every pull request into `development` or `main`, and on every push to `development`. It restores, builds and tests the solution in Release.
-- `release.yml` runs when a GitHub Release is published. It checks out the release tag, builds and tests the solution, packs the three packages at the tag's version, and pushes them to nuget.org. It fails if the packed version does not match the tag. It can also be started manually with an existing tag, to publish that tag again; packages already on nuget.org are skipped.
+- `release.yml` runs when a GitHub Release is published. It checks out the release tag, builds and tests the solution, packs the three packages at the tag's version, and pushes them to nuget.org. It fails if the tag is not `vMAJOR.MINOR.PATCH` (with an optional prerelease suffix), or if `Workflow.Engine` was not packed at the tag's version. It can also be started manually with an existing tag, to publish that tag again; packages already on nuget.org are skipped.
 
 To release:
 
