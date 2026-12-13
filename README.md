@@ -13,6 +13,8 @@ Errors are values, not exceptions: every run returns `Either<Error, T>` (from [T
 
 This lets you change a workflow (add, remove or reorder steps, or edit their logic) by editing files, with no redeploy.
 
+Upgrading from 1.x? See [Upgrading from 1.x](#upgrading-from-1x).
+
 ## Packages
 
 | Package | Contents |
@@ -301,12 +303,18 @@ The context that `Run` returns can be such a reference. To let a run's memory be
 
 ## Upgrading from 1.x
 
-2.0.0 has breaking changes. Each item below says what changed and what to do. A chapter that only implements `IChapter<T>` keeps compiling unchanged.
+2.0.0 has breaking changes. Each item below says what changed and what to do. A chapter that only implements `IChapter<T>` needs no change for the new interface.
+
+### Requirements
+
+- **The packages target .NET 10 only.** In 1.x they targeted .NET 8. *What to do:* run your host on .NET 10.
+- **Chapter sources are compiled as C# 14.** In 1.x they were compiled as C# 12. *What to do:* nothing for most users. If a chapter that compiled in 1.x fails to compile, check the C# 13 and C# 14 breaking changes.
 
 ### Chapters and runs
 
-- **The `pipeline-fp` package is gone.** `IChapter<T>` is now the library's own interface, with the same single method (`Forward(T context)`). `Workflow.Engine` no longer depends on `pipeline-fp`, and it is no longer one of the default compilation references. *What to do:* if a chapter uses `pipeline-fp` types, rewrite it without them.
-- **Two chapters with the same name now fail the run.** In 1.x every chapter whose name was in the plot ran. Now the run returns `Left` with `error-ambiguous-chapter`. *What to do:* give every chapter a unique class name.
+- **The `pipeline-fp` package is gone.** `IChapter<T>` is now the library's own interface, with the same single method (`Forward(T context)`). `Workflow.Engine` no longer depends on `pipeline-fp`, and it is no longer one of the default compilation references. *What to do:* if a chapter uses `pipeline-fp` types, rewrite it without them. If your host used `pipeline-fp` types only because `Workflow.Engine` brought the package in, reference `pipeline-fp` from your own project.
+- **Two chapters with the same name now fail the run when that name is in the plot.** In 1.x every chapter whose name was in the plot ran, even when several chapters had the same name. Now the run returns `Left` with `error-ambiguous-chapter`. Chapters that share a name that is not in the plot do no harm. *What to do:* give every chapter named in the plot a unique class name.
+- **A chapter name repeated in the plot now runs at each position.** In 1.x a name that appeared more than once in the plot ran once. Now it runs once per position, using the same instance. *What to do:* if you repeated a name and relied on it running once, remove the duplicates from the plot.
 - **Introductions and epilogues now forward the returned value.** In 1.x every step received the original context, and the values returned by introductions and by the chapter were dropped. Now each step receives the value returned by the previous one. *What to do:* nothing if your context is a class that you change in place. Check your introductions and epilogues if the context is a struct or immutable, or if they return a value other than the one they received.
 - **`IntroductionsProvider` and `EpiloguesProvider` are called once per `Enrich` call, not once per chapter.** With `ChaptersProviderEnricher` that means once per run. All chapters are wrapped with the same delegates. *What to do:* if your provider relied on being called for each chapter (for example to create new delegates for each one), change it.
 - **`Error.Context` follows a new rule.** In 1.x the runner replaced the `Context` of a chapter's error with the context the run started with, even when the chapter had set its own. Now a `Context` set by the chapter is kept. Otherwise it is the latest context (see [Error handling](#error-handling)). *What to do:* if you read `Context` from a failed run, expect the value the chapter set, or the latest context.
@@ -318,13 +326,13 @@ The context that `Run` returns can be such a reference. To let a run's memory be
 - **`Errors.NoErrorFound` is removed.** *What to do:* stop using it.
 - **A compile error now lists every error.** In 1.x `Message` held the text of the first error only. Now `Message` has one line per error, each with the file path and position, and `Context` is a `string[]` with the same lines (see [Error handling](#error-handling)). *What to do:* if you parse the `Message` or the `Context` of `error-compile-rules`, update the code.
 - **`ISourceCodeProvider.Get` must return one source per path, in the same order.** The paths now name the sources in compiler errors. A provider that returns more sources than there are paths, for example one that ignores the paths and returns a fixed set, now makes the run fail with `error-exception`. *What to do:* make your provider return one source for each path.
-- **`ex.ToError()` is now public.** `ExceptionExtensions.ToError()` (namespace `Workflow.Engine.Extensions`, in the core package) was internal. *What to do:* nothing. You can now use it in custom providers to turn an exception into an `Error` with code `error-exception`.
+- **`ex.ToError()` is now public, and unwraps `TargetInvocationException`.** `ExceptionExtensions.ToError()` (namespace `Workflow.Engine.Extensions`, in the core package) was internal. For a `TargetInvocationException`, the error now carries the `Message` and `StackTrace` of the inner exception. In 1.x it used those of the wrapper. *What to do:* nothing for most users. You can now use it in custom providers to turn an exception into an `Error` with code `error-exception`.
 
 ### Dependency injection and file providers
 
 - **The DI class is renamed** from `InitiliazationExtensions` to `InitializationExtensions`. The namespace (`Workflow.Engine.Extensions.Initialization`) is unchanged. *What to do:* nothing if you call the helpers as extension methods (`services.AddFileScopedWorkflowEngine<T>()`). If you name the class, use the new name.
 - **The DI helpers no longer override earlier registrations.** In 1.x they always added their own. Now they use `TryAdd`: an `IFileSystem`, `ICompiler`, `IChaptersProvider<T>` or `IRunner<T>` registered before a helper is kept, and the file providers are added only if no `IPlotProvider` / `ISourceCodeProvider` is registered yet. `AddCustomPlotProvider` and `AddCustomSourceCodeProvider` replace any existing provider. *What to do:* nothing in most cases. If you registered one of these before calling a helper and relied on the helper replacing it, remove your registration (see [Dependency injection](#dependency-injection)).
-- **The file providers return errors instead of throwing.** In 1.x `FilePlotProvider` and `FileSourceCodeProvider` threw for malformed JSON, a directory path or a read error. Now they return `Left` with `error-plot-file-invalid`, `error-plot-file-not-found` or `error-source-code-file-not-found`, or `error-plot-file-unreadable` or `error-source-code-file-unreadable`. `Message` is `"<what>: <path>"`, `Context` is the path and, when an exception caused the error, `StackTrace` holds the exception (see [Error handling](#error-handling)). *What to do:* handle the new codes instead of catching exceptions.
+- **The file providers return errors instead of throwing.** In 1.x, `FilePlotProvider` and `FileSourceCodeProvider` threw when called directly: for malformed JSON, for a directory path and for a read error. Through `Run`, nothing threw: a malformed plot, a directory as the plot path or a directory as a source path returned `Right(new T())` and no chapter ran. A missing file already gave `error-plot-file-not-found` or `error-source-code-file-not-found`, with an empty `Message`. Now all these cases return `Left`: `error-plot-file-invalid` for malformed JSON, `error-plot-file-not-found` or `error-source-code-file-not-found` for a missing file or a directory path, and `error-plot-file-unreadable` or `error-source-code-file-unreadable` for a read error. `Message` is `"<what>: <path>"`, `Context` is the path and, when an exception caused the error, `StackTrace` holds the exception (see [Error handling](#error-handling)). *What to do:* if you call a provider directly, handle the `Left` instead of catching exceptions. If you call `Run`, expect a `Left` where 1.x gave an empty success.
 
 ## Building and testing
 
