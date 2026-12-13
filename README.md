@@ -357,15 +357,13 @@ Versions come from git tags, through [MinVer](https://github.com/adamralph/minve
 
 There are two GitHub Actions workflows:
 
-- `ci.yml` runs on every pull request into `development` or `main`, and on every push to `development`. It restores, builds and tests the solution in Release.
+- `ci.yml` runs on every pull request into `main` and on every push to `main`. It restores, builds and tests the solution in Release.
 - `release.yml` is started manually, with an existing tag as input. It checks out the tag, builds and tests the solution, and packs the three packages at the tag's version. It then creates the GitHub Release for the tag, with generated notes and marked as a prerelease when the tag has a suffix. Finally it publishes the packages to nuget.org with [trusted publishing](https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing), so no API key is stored. It fails if the tag is not `vMAJOR.MINOR.PATCH` (with an optional prerelease suffix), or if `Workflow.Engine` was not packed at the tag's version.
 
-To release:
+Changes reach `main` through pull requests. To release:
 
-1. Merge `development` into `main`.
-2. Create the tag on `main` and push it: `git fetch origin`, then `git tag vX.Y.Z origin/main` and `git push origin vX.Y.Z`.
-3. Start the release: `gh workflow run release.yml -f tag=vX.Y.Z` (or **Run workflow** in the Actions tab).
-4. Merge `main` back into `development`, so that later builds of `development` are versioned after `vX.Y.Z`.
+1. Create the tag on `main` and push it: `git fetch origin`, then `git tag vX.Y.Z origin/main` and `git push origin vX.Y.Z`.
+2. Start the release: `gh workflow run release.yml -f tag=vX.Y.Z` (or **Run workflow** in the Actions tab).
 
 If the publish fails, start `release.yml` again with the same tag. An existing GitHub Release is kept, and packages already on nuget.org are skipped. Only tags from `v2.0.0` on can be released this way: older tags don't contain MinVer, so their packages are not built at the tag's version and the run fails before publishing.
 
@@ -373,6 +371,10 @@ One-time setup:
 
 - On nuget.org, a trusted publishing policy for repository owner `ngwes`, repository `workflow-engine` and workflow file `release.yml`, with no environment. For a private repository, a new policy stays active for 7 days only, until the first successful publish makes it permanent. You can restart the 7 days from nuget.org.
 - A repository secret `NUGET_USER` with the nuget.org profile name (not the email) of the policy owner.
+
+## Project status
+
+This package was written some time ago as a hobby project, for fun, and is no longer actively maintained. If you need a fix or a feature, please open an issue: maintenance may resume on request.
 
 ## License
 
