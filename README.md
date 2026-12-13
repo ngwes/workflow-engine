@@ -172,7 +172,7 @@ Selection rules:
 | Source file missing (or the path is empty, `null` or a directory) | `Left`, code `error-source-code-file-not-found` |
 | Source file cannot be read (I/O error or access denied) | `Left`, code `error-source-code-file-unreadable` |
 | `externalTypes` contains `null`, or a type whose assembly cannot be referenced (dynamic, or with neither a file location nor in-memory metadata) | `Left`, code `error-invalid-reference`. For a type whose assembly cannot be referenced, `Message` names the type. |
-| Compilation fails | `Left`, code `error-compile-rules`. `Message` lists every compiler error, one per line, ordered by file path and then by position. Paths are compared ordinally, so `source10.cs` sorts before `source2.cs`. Each line starts with the source file path, or with `source<N>.cs` when no path is given (`N` is zero-based: `source0.cs`, `source1.cs`, …). An error without a source location does not start with a path. `Context` holds the same lines as a `string[]`. |
+| Compilation fails | `Left`, code `error-compile-rules`. `Message` lists every compiler error, one per line, ordered by file path and then by position. Paths are compared ordinally, so `source10.cs` sorts before `source2.cs`. Each line starts with the source file path and the position, for example `chapters/A.cs(3,9): error CS0103: ...`. When no path is given, `source<N>.cs` is used instead (`N` is zero-based: `source0.cs`, `source1.cs`, …). An error without a source location does not start with a path. `Context` holds the same lines as a `string[]`. |
 | Two or more chapters share a name in the plot | `Left`, code `error-ambiguous-chapter`. `Message` lists their full type names. |
 | A compiled chapter cannot be instantiated (e.g. its constructor throws) | `Left`, code `error-chapter-instantiation`. `Message` holds the type name and the reason. |
 | A chapter returns `Left(error)` | `Left(error)`. If the chapter did not set `Context`, it is set to the context the chapter received. |
@@ -219,7 +219,7 @@ How enrichment behaves:
 - An epilogue runs only if the chapter succeeded.
 - Each step receives the value returned by the previous step (introduction → chapter → epilogue), so structs and immutable contexts work.
 - An error raised inside the chain gets the latest context, as described in [Error handling](#error-handling): the value the failing step received, unless the step set its own `Context`. An exception becomes `error-exception`.
-- `IntroductionsProvider` and `EpiloguesProvider` are called once per `Enrich` call (once per run with `ChaptersProviderEnricher`), not once per chapter. A `null` provider counts as an empty list, and `null` entries in the lists are ignored.
+- `IntroductionsProvider` and `EpiloguesProvider` are called once per `Enrich` call (once per run with `ChaptersProviderEnricher`), not once per chapter. A provider may return an empty list. A `null` provider counts as an empty list, and `null` entries in the lists are ignored.
 - If enrichment fails, the run returns `Left` and the loaded chapters are disposed.
 - The DI helpers do not register enrichment, so you wire it yourself as shown above.
 
@@ -292,6 +292,39 @@ Every call to `Run` compiles the sources again into a uniquely named assembly. T
 At run time, the compiled chapters bind to exactly the assemblies they were compiled against: the default references listed above and the assemblies of the types you pass in `externalTypes`. Anything else they need is resolved through the load contexts of those assemblies. This also works when `Workflow.Engine` itself lives in a custom `AssemblyLoadContext`, as in plugin hosts.
 
 Single-file published apps (`PublishSingleFile`) are supported: when an assembly has no file location, its reference is built from its in-memory metadata.
+
+### Chapter contexts
+
+Unloading has a limit: a reference held by your host code to a compiled type, or to an instance of one, keeps that run's load context alive.
+
+The context that `Run` returns can be such a reference. To let a run's memory be freed, store only host or BCL types in the context. Objects, lambdas or event subscriptions whose types are defined in the compiled sources keep that run's assembly loaded for as long as the context is referenced.
+
+## Upgrading from 1.x
+
+2.0.0 has breaking changes. Each item below says what changed and what to do. A chapter that only implements `IChapter<T>` keeps compiling unchanged.
+
+### Chapters and runs
+
+- **The `pipeline-fp` package is gone.** `IChapter<T>` is now the library's own interface, with the same single method (`Forward(T context)`). `Workflow.Engine` no longer depends on `pipeline-fp`, and it is no longer one of the default compilation references. *What to do:* if a chapter uses `pipeline-fp` types, rewrite it without them.
+- **Two chapters with the same name now fail the run.** In 1.x every chapter whose name was in the plot ran. Now the run returns `Left` with `error-ambiguous-chapter`. *What to do:* give every chapter a unique class name.
+- **Introductions and epilogues now forward the returned value.** In 1.x every step received the original context, and the values returned by introductions and by the chapter were dropped. Now each step receives the value returned by the previous one. *What to do:* nothing if your context is a class that you change in place. Check your introductions and epilogues if the context is a struct or immutable, or if they return a value other than the one they received.
+- **`IntroductionsProvider` and `EpiloguesProvider` are called once per `Enrich` call, not once per chapter.** With `ChaptersProviderEnricher` that means once per run. All chapters are wrapped with the same delegates. *What to do:* if your provider relied on being called for each chapter (for example to create new delegates for each one), change it.
+- **`Error.Context` follows a new rule.** In 1.x the runner replaced the `Context` of a chapter's error with the context the run started with, even when the chapter had set its own. Now a `Context` set by the chapter is kept. Otherwise it is the latest context (see [Error handling](#error-handling)). *What to do:* if you read `Context` from a failed run, expect the value the chapter set, or the latest context.
+
+### Interfaces you call or implement
+
+- **`IChaptersProvider<T>.Get` returns a `LoadedChapters<T>` that you must dispose.** It was `Task<Either<Error, IChapter<T>[]>>`. It is now `Task<Either<Error, LoadedChapters<T>>>`. `LoadedChapters<T>` holds the chapters in `Chapters`, and disposing it unloads the compiled assembly. `IRunner<T>` disposes it for you. *What to do:* if you call `Get`, read `.Chapters` and dispose the result (`using`). If you implement or wrap `IChaptersProvider<T>`, return a `LoadedChapters<T>`, and pass the one you wrapped as `owner`, so that disposing yours disposes it.
+- **`ICompiler.Compile` takes types and returns a `CompiledAssembly`.** It was `Either<Error, Assembly> Compile(string[] source, MetadataReference[] externalMetadataReference)`. It is now `Either<Error, CompiledAssembly> Compile(string[] sources, Type[] externalTypes, string[]? sourcePaths = null)`. The compiler builds the references from `externalTypes`. `CompiledAssembly` is disposable, exposes the `Assembly`, and disposing it unloads the assembly. *What to do:* if you call or implement `ICompiler`, update the signature and dispose the result (see [Custom providers](#custom-providers)).
+- **`Errors.NoErrorFound` is removed.** *What to do:* stop using it.
+- **A compile error now lists every error.** In 1.x `Message` held the text of the first error only. Now `Message` has one line per error, each with the file path and position, and `Context` is a `string[]` with the same lines (see [Error handling](#error-handling)). *What to do:* if you parse the `Message` or the `Context` of `error-compile-rules`, update the code.
+- **`ISourceCodeProvider.Get` must return one source per path, in the same order.** The paths now name the sources in compiler errors. A provider that returns more sources than there are paths, for example one that ignores the paths and returns a fixed set, now makes the run fail with `error-exception`. *What to do:* make your provider return one source for each path.
+- **`ex.ToError()` is now public.** `ExceptionExtensions.ToError()` (namespace `Workflow.Engine.Extensions`, in the core package) was internal. *What to do:* nothing. You can now use it in custom providers to turn an exception into an `Error` with code `error-exception`.
+
+### Dependency injection and file providers
+
+- **The DI class is renamed** from `InitiliazationExtensions` to `InitializationExtensions`. The namespace (`Workflow.Engine.Extensions.Initialization`) is unchanged. *What to do:* nothing if you call the helpers as extension methods (`services.AddFileScopedWorkflowEngine<T>()`). If you name the class, use the new name.
+- **The DI helpers no longer override earlier registrations.** In 1.x they always added their own. Now they use `TryAdd`: an `IFileSystem`, `ICompiler`, `IChaptersProvider<T>` or `IRunner<T>` registered before a helper is kept, and the file providers are added only if no `IPlotProvider` / `ISourceCodeProvider` is registered yet. `AddCustomPlotProvider` and `AddCustomSourceCodeProvider` replace any existing provider. *What to do:* nothing in most cases. If you registered one of these before calling a helper and relied on the helper replacing it, remove your registration (see [Dependency injection](#dependency-injection)).
+- **The file providers return errors instead of throwing.** In 1.x `FilePlotProvider` and `FileSourceCodeProvider` threw for malformed JSON, a directory path or a read error. Now they return `Left` with `error-plot-file-invalid`, `error-plot-file-not-found` or `error-source-code-file-not-found`, or `error-plot-file-unreadable` or `error-source-code-file-unreadable`. `Message` is `"<what>: <path>"`, `Context` is the path and, when an exception caused the error, `StackTrace` holds the exception (see [Error handling](#error-handling)). *What to do:* handle the new codes instead of catching exceptions.
 
 ## Building and testing
 
