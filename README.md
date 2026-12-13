@@ -312,7 +312,7 @@ They use NUnit, Shouldly, NSubstitute and `System.IO.Abstractions.TestingHelpers
 
 ## Release process
 
-Versions come from git tags, through [MinVer](https://github.com/adamralph/minver). There is no version file: a commit tagged `vX.Y.Z` builds as `X.Y.Z`. An untagged commit builds as a prerelease based on the nearest tag in its history. After a release tag, the version is one patch above it, for example `1.2.2-alpha.0.6` after `v1.2.1`. After a prerelease tag, the tag's version is kept, with the height appended (for example `2.0.0-rc.1.3`). The height is the number of commits since the tag. Where the history has merges, MinVer counts them along the first path it follows, first parents first, which is not always the shortest one.
+Versions come from git tags, through [MinVer](https://github.com/adamralph/minver). There is no version file: a commit tagged `vX.Y.Z` builds as `X.Y.Z`. An untagged commit builds as a prerelease based on the nearest tag in its history. After a release tag, the version is one patch above it, for example `1.2.2-alpha.0.6` after `v1.2.1`. After a prerelease tag, the tag's version is kept, with the height appended (for example `2.0.0-rc.1.3`). The height is the number of commits since the tag. Where the history has merges, MinVer counts the commits along the first path it follows, first parents first, which is not always the shortest one.
 
 There are two GitHub Actions workflows:
 
