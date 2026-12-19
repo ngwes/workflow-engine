@@ -6,6 +6,11 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    # The library declares the lowest versions it needs: it stays on the Microsoft.Extensions packages of its
+    # target framework (.NET 10). Remove this when Workflow.Engine moves to the next .NET.
+    ignore:
+      - dependency-name: "Microsoft.Extensions.*"
+        update-types: ["version-update:semver-major"]
     groups:
       nuget-minor-patch:
         update-types: [minor, patch]
