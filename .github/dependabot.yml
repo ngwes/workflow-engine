@@ -6,12 +6,19 @@ updates:
     schedule:
       interval: weekly
       day: monday
-    # The library declares the lowest versions it needs: it stays on the Microsoft.Extensions packages of its
-    # target framework (.NET 10). Remove this when Workflow.Engine moves to the next .NET.
+    # The libraries are published on NuGet and declare the lowest versions they need, so a major here would force it
+    # on whoever uses them. Microsoft.Extensions stays on the packages of the target framework (.NET 10): remove
+    # that rule when Workflow.Engine moves to the next .NET. System.IO.Abstractions is in the public API of
+    # Workflow.Engine.Infrastructure (IFileSystem): move it to a new major only with a major release of the engine.
     ignore:
       - dependency-name: "Microsoft.Extensions.*"
         update-types: ["version-update:semver-major"]
+      - dependency-name: "System.IO.Abstractions*"
+        update-types: ["version-update:semver-major"]
     groups:
+      # The library and its TestingHelpers must have the same version.
+      system-io-abstractions:
+        patterns: ["System.IO.Abstractions*"]
       nuget-minor-patch:
         update-types: [minor, patch]
   - package-ecosystem: github-actions
